@@ -1,5 +1,5 @@
 [package]
-name = "rustls-provider-example"
+name = "rustls-lite-provider-example"
 version = "0.0.1"
 edition = "2021"
 license = "Apache-2.0 OR ISC OR MIT"
@@ -17,7 +17,7 @@ hpke-rs-rust-crypto = { workspace = true }
 p256 = { workspace = true }
 pkcs8 = { workspace = true }
 rand_core = { workspace = true }
-rustls = { path = "../rustls", default-features = false, features = ["log"] }
+rustls-lite = { path = "../rustls-lite", default-features = false, features = ["log"] }
 rsa = { workspace = true }
 sha2 = { workspace = true }
 signature = { workspace = true }
@@ -29,5 +29,5 @@ rcgen = { workspace = true }
 webpki-roots = { workspace = true }
 
 [features]
-default = ["std"]
-std = ["hpke-rs/std", "hpke-rs-crypto/std", "pkcs8/std", "rustls/std"]
+default = []
+std = ["hpke-rs/std", "hpke-rs-crypto/std", "pkcs8/std"]

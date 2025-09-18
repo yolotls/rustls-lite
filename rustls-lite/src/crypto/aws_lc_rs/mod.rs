@@ -31,8 +31,6 @@ pub(crate) mod hmac;
 pub(crate) mod kx;
 #[path = "../ring/quic.rs"]
 pub(crate) mod quic;
-#[cfg(feature = "std")]
-pub(crate) mod ticketer;
 pub(crate) mod tls12;
 pub(crate) mod tls13;
 
@@ -260,9 +258,6 @@ pub static ALL_KX_GROUPS: &[&dyn SupportedKxGroup] = &[
     kx_group::MLKEM768,
 ];
 
-#[cfg(feature = "std")]
-pub use ticketer::Ticketer;
-
 /// Compatibility shims between ring 0.16.x and 0.17.x API
 mod ring_shim {
     use super::ring_like;
@@ -284,14 +279,7 @@ pub(super) fn fips() -> bool {
 }
 
 pub(super) fn unspecified_err(_e: aws_lc_rs::error::Unspecified) -> Error {
-    #[cfg(feature = "std")]
-    {
-        Error::Other(OtherError(Arc::new(_e)))
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        Error::Other(OtherError())
-    }
+    { Error::Other(OtherError()) }
 }
 
 #[cfg(test)]

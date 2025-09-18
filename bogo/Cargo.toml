@@ -1,5 +1,5 @@
 [package]
-name = "bogo"
+name = "bogo-lite"
 version = "0.1.0"
 edition = "2021"
 publish = false
@@ -8,9 +8,9 @@ publish = false
 base64 = { workspace = true }
 env_logger = { workspace = true }
 nix = { version = "0.30", default-features = false, features = ["signal"] }
-rustls = { path = "../rustls", features = ["aws-lc-rs", "ring"] }
+rustls-lite = { path = "../rustls-lite", features = ["aws-lc-rs", "ring"] }
 webpki = { workspace = true }
 
 [features]
 default = []
-fips = ["rustls/fips"]
+fips = ["rustls-lite/fips"]

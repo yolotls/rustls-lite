@@ -1,5 +1,5 @@
 [package]
-name = "rustls-examples"
+name = "rustls-lite-examples"
 version = "0.0.1"
 edition = "2021"
 license = "Apache-2.0 OR ISC OR MIT"
@@ -13,7 +13,7 @@ hickory-resolver = { workspace = true }
 log = { workspace = true }
 mio = { workspace = true }
 rcgen = { workspace = true }
-rustls = { path = "../rustls", features = ["aws-lc-rs", "log"] }
+rustls-lite = { path = "../rustls-lite", features = ["aws-lc-rs", "log"] }
 serde = { workspace = true }
 tokio = { workspace = true }
 webpki-roots = { workspace = true }

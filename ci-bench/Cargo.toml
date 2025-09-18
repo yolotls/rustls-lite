@@ -1,9 +1,9 @@
 [package]
-name = "rustls-ci-bench"
+name = "rustls-lite-ci-bench"
 version = "0.0.1"
 edition = "2021"
 license = "Apache-2.0 OR ISC OR MIT"
-description = "Rustls CPU instruction counting benchmarks."
+description = "Rustls-lite CPU instruction counting benchmarks."
 publish = false
 
 [dependencies]
@@ -14,9 +14,9 @@ clap = { workspace = true }
 itertools = { workspace = true }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
-rustls = { path = "../rustls", features = ["ring", "aws-lc-rs"] }
-rustls-test = { workspace = true }
-rustls-fuzzing-provider = { workspace = true }
+rustls-lite = { path = "../rustls-lite", features = ["ring", "aws-lc-rs"] }
+rustls-lite-test = { workspace = true }
+rustls-lite-fuzzing-provider = { workspace = true }
 
 [target.'cfg(not(target_env = "msvc"))'.dependencies]
 tikv-jemallocator = { workspace = true }

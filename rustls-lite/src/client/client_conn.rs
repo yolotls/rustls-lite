@@ -21,8 +21,6 @@ use crate::msgs::handshake::ClientExtensionsInput;
 use crate::msgs::persist;
 use crate::suites::{ExtractedSecrets, SupportedCipherSuite};
 use crate::sync::Arc;
-#[cfg(feature = "std")]
-use crate::time_provider::DefaultTimeProvider;
 use crate::time_provider::TimeProvider;
 use crate::unbuffered::{EncryptError, TransmitTlsData};
 #[cfg(doc)]
@@ -280,28 +278,6 @@ pub struct ClientConfig {
 }
 
 impl ClientConfig {
-    /// Create a builder for a client configuration with
-    /// [the process-default `CryptoProvider`][CryptoProvider#using-the-per-process-default-cryptoprovider].
-    ///
-    /// For more information, see the [`ConfigBuilder`] documentation.
-    #[cfg(feature = "std")]
-    pub fn builder() -> ConfigBuilder<Self, WantsVerifier> {
-        Self::builder_with_provider(
-            CryptoProvider::get_default_or_install_from_crate_features().clone(),
-        )
-    }
-
-    /// Create a builder for a client configuration with a specific [`CryptoProvider`].
-    ///
-    /// This will use the provider's configured ciphersuites.
-    ///
-    /// For more information, see the [`ConfigBuilder`] documentation.
-    #[cfg(feature = "std")]
-    pub fn builder_with_provider(
-        provider: Arc<CryptoProvider>,
-    ) -> ConfigBuilder<Self, WantsVerifier> {
-        Self::builder_with_details(provider, Arc::new(DefaultTimeProvider))
-    }
     /// Create a builder for a client configuration with no default implementation details.
     ///
     /// This API must be used by `no_std` users.
@@ -360,13 +336,6 @@ impl ClientConfig {
         self.provider.supports_version(v)
     }
 
-    #[cfg(feature = "std")]
-    pub(crate) fn supports_protocol(&self, proto: Protocol) -> bool {
-        self.provider
-            .iter_cipher_suites()
-            .any(|cs| cs.usable_for_protocol(proto))
-    }
-
     pub(super) fn find_cipher_suite(&self, suite: CipherSuite) -> Option<SupportedCipherSuite> {
         self.provider
             .iter_cipher_suites()
@@ -408,18 +377,6 @@ pub struct Resumption {
 }
 
 impl Resumption {
-    /// Create a new `Resumption` that stores data for the given number of sessions in memory.
-    ///
-    /// This is the default `Resumption` choice, and enables resuming a TLS 1.2 session with
-    /// a session id or RFC 5077 ticket.
-    #[cfg(feature = "std")]
-    pub fn in_memory_sessions(num: usize) -> Self {
-        Self {
-            store: Arc::new(super::handy::ClientSessionMemoryCache::new(num)),
-            tls12_resumption: Tls12Resumption::SessionIdOrTickets,
-        }
-    }
-
     /// Use a custom [`ClientSessionStore`] implementation to store sessions.
     ///
     /// By default, enables resuming a TLS 1.2 session with a session id or RFC 5077 ticket.
@@ -452,10 +409,6 @@ impl Default for Resumption {
     /// Create an in-memory session store resumption with up to 256 server names, allowing
     /// a TLS 1.2 session to resume with a session id or RFC 5077 ticket.
     fn default() -> Self {
-        #[cfg(feature = "std")]
-        let ret = Self::in_memory_sessions(256);
-
-        #[cfg(not(feature = "std"))]
         let ret = Self::disabled();
 
         ret
@@ -527,14 +480,6 @@ impl EarlyData {
         matches!(self.state, EarlyDataState::Ready | EarlyDataState::Accepted)
     }
 
-    #[cfg(feature = "std")]
-    fn is_accepted(&self) -> bool {
-        matches!(
-            self.state,
-            EarlyDataState::Accepted | EarlyDataState::AcceptedFinished
-        )
-    }
-
     pub(super) fn enable(&mut self, max_data: usize) {
         assert_eq!(self.state, EarlyDataState::Disabled);
         self.state = EarlyDataState::Ready;
@@ -578,245 +523,6 @@ impl EarlyData {
     }
 }
 
-#[cfg(feature = "std")]
-mod connection {
-    use alloc::vec::Vec;
-    use core::fmt;
-    use core::ops::{Deref, DerefMut};
-    use std::io;
-
-    use pki_types::ServerName;
-
-    use super::{ClientConnectionData, ClientExtensionsInput};
-    use crate::client::EchStatus;
-    use crate::common_state::Protocol;
-    use crate::conn::{ConnectionCommon, ConnectionCore};
-    use crate::error::Error;
-    use crate::suites::ExtractedSecrets;
-    use crate::sync::Arc;
-    use crate::{ClientConfig, KeyingMaterialExporter};
-
-    /// Allows writing of early data in resumed TLS 1.3 connections.
-    ///
-    /// "Early data" is also known as "0-RTT data".
-    ///
-    /// This type implements [`io::Write`].
-    pub struct WriteEarlyData<'a> {
-        sess: &'a mut ClientConnection,
-    }
-
-    impl<'a> WriteEarlyData<'a> {
-        fn new(sess: &'a mut ClientConnection) -> Self {
-            WriteEarlyData { sess }
-        }
-
-        /// How many bytes you may send.  Writes will become short
-        /// once this reaches zero.
-        pub fn bytes_left(&self) -> usize {
-            self.sess
-                .inner
-                .core
-                .data
-                .early_data
-                .bytes_left()
-        }
-
-        /// Returns the "early" exporter that can derive key material for use in early data
-        ///
-        /// See [RFC5705][] for general details on what exporters are, and [RFC8446 S7.5][] for
-        /// specific details on the "early" exporter.
-        ///
-        /// **Beware** that the early exporter requires care, as it is subject to the same
-        /// potential for replay as early data itself.  See [RFC8446 appendix E.5.1][] for
-        /// more detail.
-        ///
-        /// This function can be called at most once per connection. This function will error:
-        /// if called more than once per connection.
-        ///
-        /// If you are looking for the normal exporter, this is available from
-        /// [`ConnectionCommon::exporter()`].
-        ///
-        /// [RFC5705]: https://datatracker.ietf.org/doc/html/rfc5705
-        /// [RFC8446 S7.5]: https://datatracker.ietf.org/doc/html/rfc8446#section-7.5
-        /// [RFC8446 appendix E.5.1]: https://datatracker.ietf.org/doc/html/rfc8446#appendix-E.5.1
-        /// [`ConnectionCommon::exporter()`]: crate::conn::ConnectionCommon::exporter()
-        pub fn exporter(&mut self) -> Result<KeyingMaterialExporter, Error> {
-            self.sess.core.early_exporter()
-        }
-    }
-
-    impl io::Write for WriteEarlyData<'_> {
-        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-            self.sess.write_early_data(buf)
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    impl super::EarlyData {
-        fn check_write(&mut self, sz: usize) -> io::Result<usize> {
-            self.check_write_opt(sz)
-                .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))
-        }
-
-        fn bytes_left(&self) -> usize {
-            self.left
-        }
-    }
-
-    /// This represents a single TLS client connection.
-    pub struct ClientConnection {
-        inner: ConnectionCommon<ClientConnectionData>,
-    }
-
-    impl fmt::Debug for ClientConnection {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.debug_struct("ClientConnection")
-                .finish()
-        }
-    }
-
-    impl ClientConnection {
-        /// Make a new ClientConnection.  `config` controls how
-        /// we behave in the TLS protocol, `name` is the
-        /// name of the server we want to talk to.
-        pub fn new(config: Arc<ClientConfig>, name: ServerName<'static>) -> Result<Self, Error> {
-            Self::new_with_alpn(config.clone(), name, config.alpn_protocols.clone())
-        }
-
-        /// Make a new ClientConnection with custom ALPN protocols.
-        pub fn new_with_alpn(
-            config: Arc<ClientConfig>,
-            name: ServerName<'static>,
-            alpn_protocols: Vec<Vec<u8>>,
-        ) -> Result<Self, Error> {
-            Ok(Self {
-                inner: ConnectionCommon::from(ConnectionCore::for_client(
-                    config,
-                    name,
-                    ClientExtensionsInput::from_alpn(alpn_protocols),
-                    Protocol::Tcp,
-                )?),
-            })
-        }
-
-        /// Returns an `io::Write` implementer you can write bytes to
-        /// to send TLS1.3 early data (a.k.a. "0-RTT data") to the server.
-        ///
-        /// This returns None in many circumstances when the capability to
-        /// send early data is not available, including but not limited to:
-        ///
-        /// - The server hasn't been talked to previously.
-        /// - The server does not support resumption.
-        /// - The server does not support early data.
-        /// - The resumption data for the server has expired.
-        ///
-        /// The server specifies a maximum amount of early data.  You can
-        /// learn this limit through the returned object, and writes through
-        /// it will process only this many bytes.
-        ///
-        /// The server can choose not to accept any sent early data --
-        /// in this case the data is lost but the connection continues.  You
-        /// can tell this happened using `is_early_data_accepted`.
-        pub fn early_data(&mut self) -> Option<WriteEarlyData<'_>> {
-            if self
-                .inner
-                .core
-                .data
-                .early_data
-                .is_enabled()
-            {
-                Some(WriteEarlyData::new(self))
-            } else {
-                None
-            }
-        }
-
-        /// Returns True if the server signalled it will process early data.
-        ///
-        /// If you sent early data and this returns false at the end of the
-        /// handshake then the server will not process the data.  This
-        /// is not an error, but you may wish to resend the data.
-        pub fn is_early_data_accepted(&self) -> bool {
-            self.inner.core.is_early_data_accepted()
-        }
-
-        /// Extract secrets, so they can be used when configuring kTLS, for example.
-        /// Should be used with care as it exposes secret key material.
-        pub fn dangerous_extract_secrets(self) -> Result<ExtractedSecrets, Error> {
-            self.inner.dangerous_extract_secrets()
-        }
-
-        /// Return the connection's Encrypted Client Hello (ECH) status.
-        pub fn ech_status(&self) -> EchStatus {
-            self.inner.core.data.ech_status
-        }
-
-        /// Returns the number of TLS1.3 tickets that have been received.
-        pub fn tls13_tickets_received(&self) -> u32 {
-            self.inner.tls13_tickets_received
-        }
-
-        /// Return true if the connection was made with a `ClientConfig` that is FIPS compatible.
-        ///
-        /// This is different from [`crate::crypto::CryptoProvider::fips()`]:
-        /// it is concerned only with cryptography, whereas this _also_ covers TLS-level
-        /// configuration that NIST recommends, as well as ECH HPKE suites if applicable.
-        pub fn fips(&self) -> bool {
-            self.inner.core.common_state.fips
-        }
-
-        fn write_early_data(&mut self, data: &[u8]) -> io::Result<usize> {
-            self.inner
-                .core
-                .data
-                .early_data
-                .check_write(data.len())
-                .map(|sz| {
-                    self.inner
-                        .send_early_plaintext(&data[..sz])
-                })
-        }
-    }
-
-    impl Deref for ClientConnection {
-        type Target = ConnectionCommon<ClientConnectionData>;
-
-        fn deref(&self) -> &Self::Target {
-            &self.inner
-        }
-    }
-
-    impl DerefMut for ClientConnection {
-        fn deref_mut(&mut self) -> &mut Self::Target {
-            &mut self.inner
-        }
-    }
-
-    #[doc(hidden)]
-    impl<'a> TryFrom<&'a mut crate::Connection> for &'a mut ClientConnection {
-        type Error = ();
-
-        fn try_from(value: &'a mut crate::Connection) -> Result<Self, Self::Error> {
-            use crate::Connection::*;
-            match value {
-                Client(conn) => Ok(conn),
-                Server(_) => Err(()),
-            }
-        }
-    }
-
-    impl From<ClientConnection> for crate::Connection {
-        fn from(conn: ClientConnection) -> Self {
-            Self::Client(conn)
-        }
-    }
-}
-#[cfg(feature = "std")]
-pub use connection::{ClientConnection, WriteEarlyData};
-
 impl ConnectionCore<ClientConnectionData> {
     pub(crate) fn for_client(
         config: Arc<ClientConfig>,
@@ -841,11 +547,6 @@ impl ConnectionCore<ClientConnectionData> {
         let input = ClientHelloInput::new(name, &extra_exts, &mut cx, config)?;
         let state = input.start_handshake(extra_exts, &mut cx)?;
         Ok(Self::new(state, data, common_state))
-    }
-
-    #[cfg(feature = "std")]
-    pub(crate) fn is_early_data_accepted(&self) -> bool {
-        self.data.early_data.is_accepted()
     }
 }
 
@@ -1018,8 +719,7 @@ impl fmt::Display for EarlyDataError {
     }
 }
 
-#[cfg(feature = "std")]
-impl std::error::Error for EarlyDataError {}
+impl core::error::Error for EarlyDataError {}
 
 /// State associated with a client connection.
 #[derive(Debug)]

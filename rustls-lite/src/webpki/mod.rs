@@ -7,8 +7,6 @@ use webpki::{CertRevocationList, InvalidNameContext, OwnedCertRevocationList};
 use crate::error::{
     CertRevocationListError, CertificateError, Error, ExtendedKeyPurpose, OtherError,
 };
-#[cfg(feature = "std")]
-use crate::sync::Arc;
 
 mod anchors;
 mod client_verifier;
@@ -49,9 +47,6 @@ impl fmt::Display for VerifierBuilderError {
         }
     }
 }
-
-#[cfg(feature = "std")]
-impl std::error::Error for VerifierBuilderError {}
 
 fn pki_error(error: webpki::Error) -> Error {
     use webpki::Error::*;
@@ -133,11 +128,7 @@ fn pki_error(error: webpki::Error) -> Error {
             .into()
         }
 
-        _ => CertificateError::Other(OtherError(
-            #[cfg(feature = "std")]
-            Arc::new(error),
-        ))
-        .into(),
+        _ => CertificateError::Other(OtherError()).into(),
     }
 }
 
@@ -171,10 +162,7 @@ fn crl_error(e: webpki::Error) -> CertRevocationListError {
         UnsupportedIndirectCrl => CertRevocationListError::UnsupportedIndirectCrl,
         UnsupportedRevocationReason => CertRevocationListError::UnsupportedRevocationReason,
 
-        _ => CertRevocationListError::Other(OtherError(
-            #[cfg(feature = "std")]
-            Arc::new(e),
-        )),
+        _ => CertRevocationListError::Other(OtherError()),
     }
 }
 

@@ -16,16 +16,3 @@ pub trait TimeProvider: Debug + Send + Sync {
     /// Return `None` if unable to retrieve the time.
     fn current_time(&self) -> Option<UnixTime>;
 }
-
-/// Default `TimeProvider` implementation that uses `std`
-#[cfg(feature = "std")]
-#[allow(clippy::exhaustive_structs)]
-#[derive(Debug)]
-pub struct DefaultTimeProvider;
-
-#[cfg(feature = "std")]
-impl TimeProvider for DefaultTimeProvider {
-    fn current_time(&self) -> Option<UnixTime> {
-        Some(UnixTime::now())
-    }
-}

@@ -3,8 +3,6 @@
 use alloc::vec::Vec;
 use core::num::NonZeroUsize;
 use core::{fmt, mem};
-#[cfg(feature = "std")]
-use std::error::Error as StdError;
 
 use super::UnbufferedConnectionCommon;
 use crate::Error;
@@ -581,8 +579,7 @@ impl fmt::Display for EncodeError {
     }
 }
 
-#[cfg(feature = "std")]
-impl StdError for EncodeError {}
+impl core::error::Error for EncodeError {}
 
 /// Errors that may arise when encrypting application data
 #[non_exhaustive]
@@ -613,8 +610,7 @@ impl fmt::Display for EncryptError {
     }
 }
 
-#[cfg(feature = "std")]
-impl StdError for EncryptError {}
+impl core::error::Error for EncryptError {}
 
 /// Provided buffer was too small
 #[non_exhaustive]

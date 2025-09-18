@@ -365,13 +365,6 @@
 #![no_std]
 
 extern crate alloc;
-// This `extern crate` plus the `#![no_std]` attribute changes the default prelude from
-// `std::prelude` to `core::prelude`. That forces one to _explicitly_ import (`use`) everything that
-// is in `std::prelude` but not in `core::prelude`. This helps maintain no-std support as even
-// developers that are not interested in, or aware of, no-std support and / or that never run
-// `cargo build --no-default-features` locally will get errors when they rely on `std::prelude` API.
-#[cfg(any(feature = "std", test))]
-extern crate std;
 
 #[cfg(doc)]
 use crate::crypto::CryptoProvider;
@@ -417,12 +410,10 @@ mod conn;
 pub mod crypto;
 mod error;
 mod hash_hs;
-#[cfg(any(feature = "std", feature = "hashbrown"))]
+#[cfg(feature = "hashbrown")]
 mod limited_cache;
 mod rand;
 mod record_layer;
-#[cfg(feature = "std")]
-mod stream;
 mod tls12;
 mod tls13;
 mod vecbuf;
@@ -437,8 +428,6 @@ mod bs_debug;
 mod builder;
 mod enums;
 mod key_log;
-#[cfg(feature = "std")]
-mod key_log_file;
 mod suites;
 mod versions;
 mod webpki;
@@ -517,8 +506,6 @@ pub mod unbuffered {
 // The public interface is:
 pub use crate::builder::{ConfigBuilder, ConfigSide, WantsVerifier};
 pub use crate::common_state::{CommonState, HandshakeKind, IoState, Side};
-#[cfg(feature = "std")]
-pub use crate::conn::{Connection, Reader, Writer};
 pub use crate::conn::{ConnectionCommon, KeyingMaterialExporter, SideData, kernel};
 pub use crate::enums::{
     AlertDescription, CertificateCompressionAlgorithm, CertificateType, CipherSuite, ContentType,
@@ -530,18 +517,12 @@ pub use crate::error::{
     PeerMisbehaved, RejectedEch,
 };
 pub use crate::key_log::{KeyLog, NoKeyLog};
-#[cfg(feature = "std")]
-pub use crate::key_log_file::KeyLogFile;
 pub use crate::msgs::enums::NamedGroup;
 pub use crate::msgs::ffdhe_groups;
 pub use crate::msgs::handshake::DistinguishedName;
-#[cfg(feature = "std")]
-pub use crate::stream::{Stream, StreamOwned};
 pub use crate::suites::{
     CipherSuiteCommon, ConnectionTrafficSecrets, ExtractedSecrets, SupportedCipherSuite,
 };
-#[cfg(feature = "std")]
-pub use crate::ticketer::TicketRotator;
 pub use crate::tls12::Tls12CipherSuite;
 pub use crate::tls13::Tls13CipherSuite;
 pub use crate::verify::{CertificateIdentity, DigitallySignedStruct, PeerIdentity};
@@ -566,11 +547,9 @@ pub mod client {
         ClientConfig, ClientConnectionData, ClientSessionStore, EarlyDataError, ResolvesClientCert,
         Resumption, Tls12Resumption, UnbufferedClientConnection,
     };
-    #[cfg(feature = "std")]
-    pub use client_conn::{ClientConnection, WriteEarlyData};
     pub use ech::{EchConfig, EchGreaseConfig, EchMode, EchStatus};
     pub use handy::AlwaysResolvesClientRawPublicKeys;
-    #[cfg(any(feature = "std", feature = "hashbrown"))]
+    #[cfg(feature = "hashbrown")]
     pub use handy::ClientSessionMemoryCache;
 
     /// Dangerous configuration that should be audited and used with extreme care.
@@ -595,8 +574,6 @@ pub mod client {
 }
 
 pub use client::ClientConfig;
-#[cfg(feature = "std")]
-pub use client::ClientConnection;
 
 /// Items for use in a server.
 pub mod server {
@@ -610,13 +587,11 @@ pub mod server {
     mod tls13;
 
     pub use builder::WantsServerCert;
-    #[cfg(any(feature = "std", feature = "hashbrown"))]
+    #[cfg(feature = "hashbrown")]
     pub use handy::ResolvesServerCertUsingSni;
-    #[cfg(any(feature = "std", feature = "hashbrown"))]
+    #[cfg(feature = "hashbrown")]
     pub use handy::ServerSessionMemoryCache;
     pub use handy::{AlwaysResolvesServerRawPublicKeys, NoServerSessionStorage};
-    #[cfg(feature = "std")]
-    pub use server_conn::{Accepted, AcceptedAlert, Acceptor, ReadEarlyData, ServerConnection};
     pub use server_conn::{
         ClientHello, InvalidSniPolicy, ProducesTickets, ResolvesServerCert, ServerConfig,
         ServerConnectionData, StoresServerSessions, UnbufferedServerConnection,
@@ -640,8 +615,6 @@ pub mod server {
 }
 
 pub use server::ServerConfig;
-#[cfg(feature = "std")]
-pub use server::ServerConnection;
 
 /// All defined protocol versions appear in this module.
 ///
@@ -668,10 +641,6 @@ pub mod sign {
 /// APIs for implementing QUIC TLS
 pub mod quic;
 
-/// APIs for implementing TLS tickets
-#[cfg(feature = "std")]
-pub mod ticketer;
-
 /// This is the rustls manual.
 pub mod manual;
 
@@ -683,16 +652,11 @@ pub mod lock;
 /// Polyfills for features that are not yet stabilized or available with current MSRV.
 pub(crate) mod polyfill;
 
-#[cfg(any(feature = "std", feature = "hashbrown"))]
+#[cfg(feature = "hashbrown")]
 mod hash_map {
-    #[cfg(feature = "std")]
-    pub(crate) use std::collections::HashMap;
-    #[cfg(feature = "std")]
-    pub(crate) use std::collections::hash_map::Entry;
-
-    #[cfg(all(not(feature = "std"), feature = "hashbrown"))]
+    #[cfg(feature = "hashbrown")]
     pub(crate) use hashbrown::HashMap;
-    #[cfg(all(not(feature = "std"), feature = "hashbrown"))]
+    #[cfg(feature = "hashbrown")]
     pub(crate) use hashbrown::hash_map::Entry;
 }
 

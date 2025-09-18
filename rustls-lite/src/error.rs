@@ -2,8 +2,6 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
-#[cfg(feature = "std")]
-use std::time::SystemTimeError;
 
 use pki_types::{AlgorithmIdentifier, EchConfigListBytes, ServerName, UnixTime};
 use webpki::KeyUsage;
@@ -691,41 +689,6 @@ impl From<CertificateError> for AlertDescription {
 impl fmt::Display for CertificateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            #[cfg(feature = "std")]
-            Self::NotValidForNameContext {
-                expected,
-                presented,
-            } => {
-                write!(
-                    f,
-                    "certificate not valid for name {:?}; certificate ",
-                    expected.to_str()
-                )?;
-
-                match presented.as_slice() {
-                    &[] => write!(
-                        f,
-                        "is not valid for any names (according to its subjectAltName extension)"
-                    ),
-                    [one] => write!(f, "is only valid for {one}"),
-                    many => {
-                        write!(f, "is only valid for ")?;
-
-                        let n = many.len();
-                        let all_but_last = &many[..n - 1];
-                        let last = &many[n - 1];
-
-                        for (i, name) in all_but_last.iter().enumerate() {
-                            write!(f, "{name}")?;
-                            if i < n - 2 {
-                                write!(f, ", ")?;
-                            }
-                        }
-                        write!(f, " or {last}")
-                    }
-                }
-            }
-
             Self::ExpiredContext { time, not_after } => write!(
                 f,
                 "certificate expired: verification time {} (UNIX), \
@@ -1095,16 +1058,7 @@ impl fmt::Display for Error {
     }
 }
 
-#[cfg(feature = "std")]
-impl From<SystemTimeError> for Error {
-    #[inline]
-    fn from(_: SystemTimeError) -> Self {
-        Self::FailedToGetCurrentTime
-    }
-}
-
-#[cfg(feature = "std")]
-impl std::error::Error for Error {}
+impl core::error::Error for Error {}
 
 impl From<rand::GetRandomFailed> for Error {
     fn from(_: rand::GetRandomFailed) -> Self {
@@ -1236,12 +1190,8 @@ impl From<ApiMisuse> for Error {
 
 mod other_error {
     use core::fmt;
-    #[cfg(feature = "std")]
-    use std::error::Error as StdError;
 
     use super::Error;
-    #[cfg(feature = "std")]
-    use crate::sync::Arc;
 
     /// Any other error that cannot be expressed by a more specific [`Error`] variant.
     ///
@@ -1251,7 +1201,7 @@ mod other_error {
     /// Enums holding this type will never compare equal to each other.
     #[allow(clippy::exhaustive_structs)]
     #[derive(Debug, Clone)]
-    pub struct OtherError(#[cfg(feature = "std")] pub Arc<dyn StdError + Send + Sync>);
+    pub struct OtherError();
 
     impl PartialEq<Self> for OtherError {
         fn eq(&self, _other: &Self) -> bool {
@@ -1267,21 +1217,7 @@ mod other_error {
 
     impl fmt::Display for OtherError {
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            #[cfg(feature = "std")]
-            {
-                write!(f, "{}", self.0)
-            }
-            #[cfg(not(feature = "std"))]
-            {
-                f.write_str("no further information available")
-            }
-        }
-    }
-
-    #[cfg(feature = "std")]
-    impl StdError for OtherError {
-        fn source(&self) -> Option<&(dyn StdError + 'static)> {
-            Some(self.0.as_ref())
+            { f.write_str("no further information available") }
         }
     }
 }
@@ -1302,8 +1238,6 @@ mod tests {
         AlertDescription, CertRevocationListError, Error, InconsistentKeys, InvalidMessage,
         OtherError, UnixTime,
     };
-    #[cfg(feature = "std")]
-    use crate::sync::Arc;
 
     #[test]
     fn certificate_error_equality() {
@@ -1430,10 +1364,7 @@ mod tests {
             ApplicationVerificationFailure
         );
         assert_eq!(InvalidOcspResponse, InvalidOcspResponse);
-        let other = Other(OtherError(
-            #[cfg(feature = "std")]
-            Arc::from(Box::from("")),
-        ));
+        let other = Other(OtherError());
         assert_ne!(other, other);
         assert_ne!(BadEncoding, Expired);
     }
@@ -1478,21 +1409,9 @@ mod tests {
         assert_eq!(UnsupportedDeltaCrl, UnsupportedDeltaCrl);
         assert_eq!(UnsupportedIndirectCrl, UnsupportedIndirectCrl);
         assert_eq!(UnsupportedRevocationReason, UnsupportedRevocationReason);
-        let other = Other(OtherError(
-            #[cfg(feature = "std")]
-            Arc::from(Box::from("")),
-        ));
+        let other = Other(OtherError());
         assert_ne!(other, other);
         assert_ne!(BadSignature, InvalidCrlNumber);
-    }
-
-    #[test]
-    #[cfg(feature = "std")]
-    fn other_error_equality() {
-        let other_error = OtherError(Arc::from(Box::from("")));
-        assert_ne!(other_error, other_error);
-        let other: Error = other_error.into();
-        assert_ne!(other, other);
     }
 
     #[test]
@@ -1566,10 +1485,7 @@ mod tests {
             Error::InvalidCertRevocationList(CertRevocationListError::BadSignature),
             Error::Unreachable("smoke"),
             super::ApiMisuse::ExporterAlreadyUsed.into(),
-            Error::Other(OtherError(
-                #[cfg(feature = "std")]
-                Arc::from(Box::from("")),
-            )),
+            Error::Other(OtherError()),
         ];
 
         for err in all {
@@ -1594,17 +1510,5 @@ mod tests {
         use super::rand;
         let err: Error = rand::GetRandomFailed.into();
         assert_eq!(err, Error::FailedToGetRandomBytes);
-    }
-
-    #[cfg(feature = "std")]
-    #[test]
-    fn time_error_mapping() {
-        use std::time::SystemTime;
-
-        let time_error = SystemTime::UNIX_EPOCH
-            .duration_since(SystemTime::now())
-            .unwrap_err();
-        let err: Error = time_error.into();
-        assert_eq!(err, Error::FailedToGetCurrentTime);
     }
 }
