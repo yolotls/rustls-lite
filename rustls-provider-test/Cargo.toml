@@ -1,5 +1,5 @@
 [package]
-name = "rustls-provider-test"
+name = "rustls-lite-provider-test"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0 OR ISC OR MIT"
@@ -9,6 +9,6 @@ publish = false
 [dependencies]
 hex = "0.4"
 provider-example = { package = "rustls-provider-example", version = "0.0.1", path = "../provider-example" }
-rustls = { version = "0.24.0-dev.0", features = ["aws-lc-rs", "log"], path = "../rustls" }
+rustls-lite = { version = "0.1.0-dev.0", features = ["aws-lc-rs", "log"], path = "../rustls-lite" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

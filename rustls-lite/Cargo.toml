@@ -1,13 +1,13 @@
 [package]
-name = "rustls"
-version = "0.24.0-dev.0"
+name = "rustls-lite"
+version = "0.1.0-dev.0"
 edition = "2021"
 rust-version = "1.79"
 license = "Apache-2.0 OR ISC OR MIT"
 readme = "../README.md"
-description = "Rustls is a modern TLS library written in Rust."
-homepage = "https://github.com/rustls/rustls"
-repository = "https://github.com/rustls/rustls"
+description = "Experimental unsafe non-affiliated rustls lite fork. Don't use please."
+homepage = "https://github.com/yolotls/rustls-lite"
+repository = "https://github.com/yolotls/rustls-lite"
 categories = ["network-programming", "cryptography"]
 autobenches = false
 autotests = false

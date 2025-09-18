@@ -1,13 +1,13 @@
 [package]
-name = "rustls-post-quantum"
-version = "0.2.3"
+name = "rustls-lite-post-quantum"
+version = "0.1.0"
 edition = "2021"
 rust-version = "1.79"
 license = "Apache-2.0 OR ISC OR MIT"
 readme = "README.md"
-description = "Experimental support for post-quantum key exchange in rustls"
-homepage = "https://github.com/rustls/rustls"
-repository = "https://github.com/rustls/rustls"
+description = "Experimental support for post-quantum key exchange in rustls-lite unaffiliated fork"
+homepage = "https://github.com/yolotls/rustls-lite"
+repository = "https://github.com/yolotls/rustls-lite"
 categories = ["network-programming", "cryptography"]
 autobenches = false
 
@@ -15,7 +15,7 @@ autobenches = false
 aws-lc-rs-unstable = ["webpki/aws-lc-rs-unstable"]
 
 [dependencies]
-rustls = { version = "0.23.29", features = ["aws-lc-rs"] }
+rustls-lite = { path = "../rustls-lite", version = "0.1.0", features = ["aws-lc-rs"] }
 webpki = { workspace = true }
 
 [dev-dependencies]

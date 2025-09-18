@@ -1,12 +1,12 @@
 [package]
-name = "rustls-bench"
+name = "rustls-lite-bench"
 version = "0.1.0"
 edition = "2021"
 publish = false
 
 [dependencies]
 clap = { workspace = true }
-rustls = { path = "../rustls" }
+rustls-lite = { path = "../rustls-lite" }
 rustls-graviola = { workspace = true, optional = true }
 rustls-test = { workspace = true }
 
