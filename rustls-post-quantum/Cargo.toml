@@ -15,7 +15,7 @@ autobenches = false
 aws-lc-rs-unstable = ["webpki/aws-lc-rs-unstable"]
 
 [dependencies]
-rustls-lite = { path = "../rustls-lite", version = "0.1.0", features = ["aws-lc-rs"] }
+rustls-lite = { path = "../rustls-lite", version = "0.1.0-dev.0", features = ["aws-lc-rs"] }
 webpki = { workspace = true }
 
 [dev-dependencies]
