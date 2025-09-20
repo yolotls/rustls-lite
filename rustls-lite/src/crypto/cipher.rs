@@ -14,7 +14,7 @@ pub use crate::msgs::message::{
 use crate::suites::ConnectionTrafficSecrets;
 
 /// Factory trait for building `MessageEncrypter` and `MessageDecrypter` for a TLS1.3 cipher suite.
-pub trait Tls13AeadAlgorithm: Send + Sync {
+pub trait Tls13AeadAlgorithm {
     /// Build a `MessageEncrypter` for the given key/iv.
     fn encrypter(&self, key: AeadKey, iv: Iv) -> Box<dyn MessageEncrypter>;
 
@@ -41,7 +41,7 @@ pub trait Tls13AeadAlgorithm: Send + Sync {
 }
 
 /// Factory trait for building `MessageEncrypter` and `MessageDecrypter` for a TLS1.2 cipher suite.
-pub trait Tls12AeadAlgorithm: Send + Sync + 'static {
+pub trait Tls12AeadAlgorithm: 'static {
     /// Build a `MessageEncrypter` for the given key/iv and extra key block (which can be used for
     /// improving explicit nonce size security, if needed).
     ///
@@ -135,7 +135,7 @@ pub struct KeyBlockShape {
 }
 
 /// Objects with this trait can decrypt TLS messages.
-pub trait MessageDecrypter: Send + Sync {
+pub trait MessageDecrypter {
     /// Decrypt the given TLS message `msg`, using the sequence number
     /// `seq` which can be used to derive a unique [`Nonce`].
     fn decrypt<'a>(
@@ -146,7 +146,7 @@ pub trait MessageDecrypter: Send + Sync {
 }
 
 /// Objects with this trait can encrypt TLS messages.
-pub trait MessageEncrypter: Send + Sync {
+pub trait MessageEncrypter {
     /// Encrypt the given TLS message `msg`, using the sequence number
     /// `seq` which can be used to derive a unique [`Nonce`].
     fn encrypt(

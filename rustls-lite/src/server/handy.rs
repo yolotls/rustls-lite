@@ -30,39 +30,38 @@ mod cache {
     use alloc::vec::Vec;
     use core::fmt::{Debug, Formatter};
 
-    use crate::lock::Mutex; // TODO: get rid of in favor of !Send + !Sync
     use crate::{limited_cache, server};
 
     /// An implementer of `StoresServerSessions` that stores everything
     /// in memory.  If enforces a limit on the number of stored sessions
     /// to bound memory usage.
     pub struct ServerSessionMemoryCache {
-        cache: Mutex<limited_cache::LimitedCache<Vec<u8>, Vec<u8>>>,
+        cache: limited_cache::LimitedCache<Vec<u8>, Vec<u8>>,
     }
 
     impl ServerSessionMemoryCache {
         /// Make a new ServerSessionMemoryCache.  `size` is the maximum
         /// number of stored sessions, and may be rounded-up for
         /// efficiency.
-        pub fn new<M: crate::lock::MakeMutex>(size: usize) -> Self {
+        pub fn new(size: usize) -> Self {
             Self {
-                cache: Mutex::new::<M>(limited_cache::LimitedCache::new(size)),
+                cache: limited_cache::LimitedCache::new(size),
             }
         }
     }
 
     impl server::StoresServerSessions for ServerSessionMemoryCache {
         fn put(&self, key: Vec<u8>, value: Vec<u8>) -> bool {
-            self.cache.lock().unwrap().insert(key, value);
+            self.cache.insert(key, value);
             true
         }
 
         fn get(&self, key: &[u8]) -> Option<Vec<u8>> {
-            self.cache.lock().unwrap().get(key).cloned()
+            self.cache.get(key).cloned()
         }
 
         fn take(&self, key: &[u8]) -> Option<Vec<u8>> {
-            self.cache.lock().unwrap().remove(key)
+            self.cache.remove(key)
         }
 
         fn can_cache(&self) -> bool {

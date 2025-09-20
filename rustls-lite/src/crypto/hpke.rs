@@ -23,7 +23,7 @@ pub struct HpkeSuite {
 }
 
 /// An HPKE instance that can be used for base-mode single-shot encryption and decryption.
-pub trait Hpke: Debug + Send + Sync {
+pub trait Hpke: Debug {
     /// Seal the provided `plaintext` to the recipient public key `pub_key` with application supplied
     /// `info`, and additional data `aad`.
     ///
@@ -92,7 +92,7 @@ pub trait Hpke: Debug + Send + Sync {
 ///
 /// This is a stateful object that can be used to seal messages for receipt by
 /// a receiver.
-pub trait HpkeSealer: Debug + Send + Sync + 'static {
+pub trait HpkeSealer: Debug + 'static {
     /// Seal the provided `plaintext` with additional data `aad`, returning
     /// ciphertext.
     fn seal(&mut self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Error>;
@@ -102,7 +102,7 @@ pub trait HpkeSealer: Debug + Send + Sync + 'static {
 ///
 /// This is a stateful object that can be used to open sealed messages sealed
 /// by a sender.
-pub trait HpkeOpener: Debug + Send + Sync + 'static {
+pub trait HpkeOpener: Debug + 'static {
     /// Open the provided `ciphertext` with additional data `aad`, returning plaintext.
     fn open(&mut self, aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, Error>;
 }

@@ -551,7 +551,7 @@ impl State<ServerConnectionData> for ExpectClientHello {
     }
 }
 
-pub(crate) trait ServerHandler<T>: fmt::Debug + Sealed + Send + Sync {
+pub(crate) trait ServerHandler<T>: fmt::Debug + Sealed {
     fn handle_client_hello(
         &self,
         suite: &'static T,

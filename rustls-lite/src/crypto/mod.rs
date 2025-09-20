@@ -248,7 +248,7 @@ See the documentation of the CryptoProvider type for more information.
 }
 
 /// A source of cryptographically secure randomness.
-pub trait SecureRandom: Send + Sync + Debug {
+pub trait SecureRandom: Debug {
     /// Fill the given buffer with random bytes.
     ///
     /// The bytes must be sourced from a cryptographically secure random number
@@ -270,7 +270,7 @@ pub trait SecureRandom: Send + Sync + Debug {
 /// see the Rustls manual section on [customizing private key usage].
 ///
 /// [customizing private key usage]: <https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#customising-private-key-usage>
-pub trait KeyProvider: Send + Sync + Debug {
+pub trait KeyProvider: Debug {
     /// Decode and validate a private signing key from `key_der`.
     ///
     /// This is used by [`ConfigBuilder::with_client_auth_cert()`], [`ConfigBuilder::with_single_cert()`],
@@ -288,7 +288,7 @@ pub trait KeyProvider: Send + Sync + Debug {
 /// a function which produces a [`ActiveKeyExchange`].
 ///
 /// Compare with [`NamedGroup`], which carries solely a protocol identifier.
-pub trait SupportedKxGroup: Send + Sync + Debug {
+pub trait SupportedKxGroup: Debug {
     /// Start a key exchange.
     ///
     /// This will prepare an ephemeral secret key in the supported group, and a corresponding
@@ -339,7 +339,7 @@ pub trait SupportedKxGroup: Send + Sync + Debug {
 }
 
 /// An in-progress key exchange originating from a [`SupportedKxGroup`].
-pub trait ActiveKeyExchange: Send + Sync {
+pub trait ActiveKeyExchange {
     /// Completes the key exchange, given the peer's public key.
     ///
     /// This method must return an error if `peer_pub_key` is invalid: either

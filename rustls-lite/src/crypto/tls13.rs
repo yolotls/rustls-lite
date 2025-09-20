@@ -82,7 +82,7 @@ impl HkdfPrkExtract for HkdfUsingHmac<'_> {
 }
 
 /// Implementation of `HKDF-Expand` with an implicitly stored and immutable `PRK`.
-pub trait HkdfExpander: Send + Sync {
+pub trait HkdfExpander {
     /// `HKDF-Expand(PRK, info, L)` into a slice.
     ///
     /// Where:
@@ -120,7 +120,7 @@ pub trait HkdfExpander: Send + Sync {
 ///
 /// You can use [`HkdfUsingHmac`] which implements this trait on top of an implementation
 /// of [`hmac::Hmac`].
-pub trait Hkdf: Send + Sync {
+pub trait Hkdf {
     /// `HKDF-Extract(salt, 0_HashLen)`
     ///
     /// `0_HashLen` is a string of `HashLen` zero bytes.

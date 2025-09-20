@@ -50,7 +50,7 @@ impl PrfSecret for PrfSecretUsingHmac {
 ///
 /// See [`PrfUsingHmac`] as a route to implementing this trait with just
 /// an implementation of [`hmac::Hmac`].
-pub trait Prf: Send + Sync {
+pub trait Prf {
     /// Computes `PRF(secret, label, seed)` using the secret from a completed key exchange.
     ///
     /// Completes the given key exchange, and then uses the resulting shared secret
@@ -82,7 +82,7 @@ pub trait Prf: Send + Sync {
 }
 
 /// An instantiation of the TLS1.2 PRF with a fixed hash function and master secret.
-pub trait PrfSecret: Send + Sync {
+pub trait PrfSecret {
     /// Computes `PRF(secret, label, seed)`, writing the result into `output`.
     ///
     /// `secret` is implicit in this object; see [`Prf::new_secret`].

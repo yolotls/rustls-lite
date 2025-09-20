@@ -8,7 +8,7 @@ use pki_types::UnixTime;
 ///
 /// This is used to, for example, check if a certificate has expired during
 /// certificate validation, or to check the age of a ticket.
-pub trait TimeProvider: Debug + Send + Sync {
+pub trait TimeProvider: Debug {
     /// Returns the current wall time.
     ///
     /// This is not required to be monotonic.

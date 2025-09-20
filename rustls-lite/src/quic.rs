@@ -137,7 +137,7 @@ impl AsRef<[u8]> for Tag {
 }
 
 /// How a `Tls13CipherSuite` generates `PacketKey`s and `HeaderProtectionKey`s.
-pub trait Algorithm: Send + Sync {
+pub trait Algorithm {
     /// Produce a `PacketKey` encrypter/decrypter for this suite.
     ///
     /// `suite` is the entire suite this `Algorithm` appeared in.
@@ -161,7 +161,7 @@ pub trait Algorithm: Send + Sync {
 }
 
 /// A QUIC header protection key
-pub trait HeaderProtectionKey: Send + Sync {
+pub trait HeaderProtectionKey {
     /// Adds QUIC Header Protection.
     ///
     /// `sample` must contain the sample of encrypted payload; see
@@ -222,7 +222,7 @@ pub trait HeaderProtectionKey: Send + Sync {
 }
 
 /// Keys to encrypt or decrypt the payload of a packet
-pub trait PacketKey: Send + Sync {
+pub trait PacketKey {
     /// Encrypt a QUIC packet
     ///
     /// Takes a `packet_number` and optional `path_id`, used to derive the nonce; the packet
@@ -524,7 +524,7 @@ mod tests {
 
     #[test]
     fn auto_traits() {
-        fn assert_auto<T: Send + Sync>() {}
+        fn assert_auto<T>() {}
         assert_auto::<Box<dyn PacketKey>>();
         assert_auto::<Box<dyn HeaderProtectionKey>>();
     }

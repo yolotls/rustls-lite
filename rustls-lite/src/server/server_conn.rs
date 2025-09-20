@@ -48,9 +48,8 @@ use crate::{
 ///
 /// `put` and `take` are mutating operations; this isn't expressed
 /// in the type system to allow implementations freedom in
-/// how to achieve interior mutability.  `Mutex` is a common
-/// choice.
-pub trait StoresServerSessions: Debug + Send + Sync {
+/// how to achieve interior mutability.
+pub trait StoresServerSessions: Debug {
     /// Store session secrets encoded in `value` against `key`,
     /// overwrites any existing value against `key`.  Returns `true`
     /// if the value was stored.
@@ -71,7 +70,7 @@ pub trait StoresServerSessions: Debug + Send + Sync {
 }
 
 /// A trait for the ability to encrypt and decrypt tickets.
-pub trait ProducesTickets: Debug + Send + Sync {
+pub trait ProducesTickets: Debug {
     /// Returns true if this implementation will encrypt/decrypt
     /// tickets.  Should return false if this is a dummy
     /// implementation: the server will not send the SessionTicket
@@ -112,7 +111,7 @@ pub trait ProducesTickets: Debug + Send + Sync {
 /// For applications that use async I/O and need to do I/O to choose
 /// a certificate (for instance, fetching a certificate from a data store),
 /// the [`Acceptor`] interface is more suitable.
-pub trait ResolvesServerCert: Debug + Send + Sync {
+pub trait ResolvesServerCert: Debug {
     /// Choose a certificate chain and matching key given simplified
     /// ClientHello information.
     ///
@@ -269,8 +268,7 @@ impl<'a> ClientHello<'a> {
 /// * [`ServerConfig::session_storage`]: if the `std` feature is enabled, the default stores 256
 ///   sessions in memory. If the `std` feature is not enabled, the default is to not store any
 ///   sessions. In a no-std context, by enabling the `hashbrown` feature you may provide your
-///   own `session_storage` using [`ServerSessionMemoryCache`] and a `crate::lock::MakeMutex`
-///   implementation.
+///   own `session_storage` using [`ServerSessionMemoryCache`] implementation.
 /// * [`ServerConfig::alpn_protocols`]: the default is empty -- no ALPN protocol is negotiated.
 /// * [`ServerConfig::key_log`]: key material is not logged.
 /// * [`ServerConfig::send_tls13_tickets`]: 2 tickets are sent.

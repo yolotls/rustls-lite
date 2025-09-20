@@ -232,7 +232,7 @@ impl KernelConnection<ClientConnectionData> {
     }
 }
 
-pub(crate) trait KernelState: Send + Sync {
+pub(crate) trait KernelState {
     /// Update the traffic secret for the specified direction on the connection.
     fn update_secrets(&mut self, dir: Direction) -> Result<ConnectionTrafficSecrets, Error>;
 

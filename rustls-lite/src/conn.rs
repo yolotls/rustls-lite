@@ -77,7 +77,7 @@ impl Debug for KeyingMaterialExporter {
 ///
 /// There are several such internal implementations, depending on the context
 /// and protocol version.
-pub(crate) trait Exporter: Send + Sync {
+pub(crate) trait Exporter {
     /// Fills in `output` with derived keying material.
     ///
     /// This is deterministic depending on a base secret (implicit in `self`),

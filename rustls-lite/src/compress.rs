@@ -48,7 +48,7 @@ pub fn default_cert_decompressors() -> &'static [&'static dyn CertDecompressor] 
 }
 
 /// An available certificate decompression algorithm.
-pub trait CertDecompressor: Debug + Send + Sync {
+pub trait CertDecompressor: Debug {
     /// Decompress `input`, writing the result to `output`.
     ///
     /// `output` is sized to match the declared length of the decompressed data.
@@ -71,7 +71,7 @@ pub fn default_cert_compressors() -> &'static [&'static dyn CertCompressor] {
 }
 
 /// An available certificate compression algorithm.
-pub trait CertCompressor: Debug + Send + Sync {
+pub trait CertCompressor: Debug {
     /// Compress `input`, returning the result.
     ///
     /// `input` is consumed by this function so (if the underlying implementation

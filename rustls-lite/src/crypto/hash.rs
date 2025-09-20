@@ -6,7 +6,7 @@ pub use crate::msgs::enums::HashAlgorithm;
 ///
 /// This interface can do both one-shot and incremental hashing, using
 /// [`Hash::hash()`] and [`Hash::start()`] respectively.
-pub trait Hash: Send + Sync {
+pub trait Hash {
     /// Start an incremental hash computation.
     fn start(&self) -> Box<dyn Context>;
 
@@ -54,7 +54,7 @@ impl AsRef<[u8]> for Output {
 }
 
 /// How to incrementally compute a hash.
-pub trait Context: Send + Sync {
+pub trait Context {
     /// Finish the computation, returning the resulting output.
     ///
     /// The computation remains valid, and more data can be added later with

@@ -37,7 +37,6 @@ mod cache {
 
     use pki_types::ServerName;
 
-    use crate::lock::Mutex;
     use crate::msgs::persist;
     use crate::{limited_cache, NamedGroup};
 
@@ -68,17 +67,17 @@ mod cache {
     ///
     /// It enforces a limit on the number of entries to bound memory usage.
     pub struct ClientSessionMemoryCache {
-        servers: Mutex<limited_cache::LimitedCache<ServerName<'static>, ServerData>>,
+        servers: limited_cache::LimitedCache<ServerName<'static>, ServerData>,
     }
 
     impl ClientSessionMemoryCache {
         /// Make a new ClientSessionMemoryCache.  `size` is the
         /// maximum number of stored sessions.
-        pub fn new<M: crate::lock::MakeMutex>(size: usize) -> Self {
+        pub fn new(size: usize) -> Self {
             let max_servers = size.saturating_add(MAX_TLS13_TICKETS_PER_SERVER - 1)
                 / MAX_TLS13_TICKETS_PER_SERVER;
             Self {
-                servers: Mutex::new::<M>(limited_cache::LimitedCache::new(max_servers)),
+                servers: limited_cache::LimitedCache::new(max_servers),
             }
         }
     }
@@ -86,17 +85,11 @@ mod cache {
     impl super::client::ClientSessionStore for ClientSessionMemoryCache {
         fn set_kx_hint(&self, server_name: ServerName<'static>, group: NamedGroup) {
             self.servers
-                .lock()
-                .unwrap()
                 .get_or_insert_default_and_edit(server_name, |data| data.kx_hint = Some(group));
         }
 
         fn kx_hint(&self, server_name: &ServerName<'_>) -> Option<NamedGroup> {
-            self.servers
-                .lock()
-                .unwrap()
-                .get(server_name)
-                .and_then(|sd| sd.kx_hint)
+            self.servers.get(server_name).and_then(|sd| sd.kx_hint)
         }
 
         fn set_tls12_session(
@@ -105,8 +98,6 @@ mod cache {
             _value: persist::Tls12ClientSessionValue,
         ) {
             self.servers
-                .lock()
-                .unwrap()
                 .get_or_insert_default_and_edit(_server_name.clone(), |data| {
                     data.tls12 = Some(_value)
                 });
@@ -117,16 +108,12 @@ mod cache {
             _server_name: &ServerName<'_>,
         ) -> Option<persist::Tls12ClientSessionValue> {
             self.servers
-                .lock()
-                .unwrap()
                 .get(_server_name)
                 .and_then(|sd| sd.tls12.as_ref().cloned())
         }
 
         fn remove_tls12_session(&self, _server_name: &ServerName<'static>) {
             self.servers
-                .lock()
-                .unwrap()
                 .get_mut(_server_name)
                 .and_then(|data| data.tls12.take());
         }
@@ -136,15 +123,13 @@ mod cache {
             server_name: ServerName<'static>,
             value: persist::Tls13ClientSessionValue,
         ) {
-            self.servers.lock().unwrap().get_or_insert_default_and_edit(
-                server_name.clone(),
-                |data| {
+            self.servers
+                .get_or_insert_default_and_edit(server_name.clone(), |data| {
                     if data.tls13.len() == data.tls13.capacity() {
                         data.tls13.pop_front();
                     }
                     data.tls13.push_back(value);
-                },
-            );
+                });
         }
 
         fn take_tls13_ticket(
@@ -152,8 +137,6 @@ mod cache {
             server_name: &ServerName<'static>,
         ) -> Option<persist::Tls13ClientSessionValue> {
             self.servers
-                .lock()
-                .unwrap()
                 .get_mut(server_name)
                 .and_then(|data| data.tls13.pop_back())
         }

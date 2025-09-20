@@ -7,7 +7,7 @@ use zeroize::Zeroize;
 ///
 /// You should have one object that implements this trait for HMAC-SHA256, another
 /// for HMAC-SHA384, etc.
-pub trait Hmac: Send + Sync {
+pub trait Hmac {
     /// Prepare to use `key` as a HMAC key.
     fn with_key(&self, key: &[u8]) -> Box<dyn Key>;
 
@@ -101,7 +101,7 @@ impl AsRef<[u8]> for PublicTag {
 /// A HMAC key that is ready for use.
 ///
 /// The algorithm used is implicit in the `Hmac` object that produced the key.
-pub trait Key: Send + Sync {
+pub trait Key {
     /// Calculates a tag over `data` -- a slice of byte slices.
     fn sign(&self, data: &[&[u8]]) -> Tag {
         self.sign_concat(&[], data, &[])

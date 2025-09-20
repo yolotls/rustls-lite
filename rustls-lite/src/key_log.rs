@@ -12,7 +12,7 @@ use core::fmt::Debug;
 ///
 /// See [`KeyLogFile`] that implements the standard
 /// `SSLKEYLOGFILE` environment variable behaviour.
-pub trait KeyLog: Debug + Send + Sync {
+pub trait KeyLog: Debug {
     /// Log the given `secret`.  `client_random` is provided for
     /// session identification.  `label` describes precisely what
     /// `secret` means:

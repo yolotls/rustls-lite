@@ -1078,7 +1078,7 @@ impl Deref for ClientSessionValue {
     }
 }
 
-pub(crate) trait ClientHandler<T>: fmt::Debug + Sealed + Send + Sync {
+pub(crate) trait ClientHandler<T>: fmt::Debug + Sealed {
     fn handle_server_hello(
         &self,
         suite: &'static T,
