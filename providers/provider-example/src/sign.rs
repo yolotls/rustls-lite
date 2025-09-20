@@ -3,9 +3,9 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use pkcs8::{DecodePrivateKey, EncodePublicKey};
-use rustls::pki_types::{PrivateKeyDer, SubjectPublicKeyInfoDer};
-use rustls::sign::{Signer, SigningKey};
-use rustls::{SignatureAlgorithm, SignatureScheme};
+use rustls_lite::pki_types::{PrivateKeyDer, SubjectPublicKeyInfoDer};
+use rustls_lite::sign::{Signer, SigningKey};
+use rustls_lite::{SignatureAlgorithm, SignatureScheme};
 use signature::{RandomizedSigner, SignatureEncoding};
 
 #[derive(Clone, Debug)]
@@ -55,10 +55,10 @@ impl SigningKey for EcdsaSigningKeyP256 {
 }
 
 impl Signer for EcdsaSigningKeyP256 {
-    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, rustls::Error> {
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, rustls_lite::Error> {
         self.key
             .try_sign_with_rng(&mut rand_core::OsRng, message)
-            .map_err(|_| rustls::Error::General("signing failed".into()))
+            .map_err(|_| rustls_lite::Error::General("signing failed".into()))
             .map(|sig: p256::ecdsa::DerSignature| sig.to_vec())
     }
 

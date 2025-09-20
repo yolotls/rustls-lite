@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 
 use crypto::SupportedKxGroup;
-use rustls::crypto;
+use rustls_lite::crypto;
 
 pub(crate) struct KeyExchange {
     priv_key: x25519_dalek::EphemeralSecret,
@@ -9,10 +9,10 @@ pub(crate) struct KeyExchange {
 }
 
 impl crypto::ActiveKeyExchange for KeyExchange {
-    fn complete(self: Box<Self>, peer: &[u8]) -> Result<crypto::SharedSecret, rustls::Error> {
+    fn complete(self: Box<Self>, peer: &[u8]) -> Result<crypto::SharedSecret, rustls_lite::Error> {
         let peer_array: [u8; 32] = peer
             .try_into()
-            .map_err(|_| rustls::Error::from(rustls::PeerMisbehaved::InvalidKeyShare))?;
+            .map_err(|_| rustls_lite::Error::from(rustls_lite::PeerMisbehaved::InvalidKeyShare))?;
         let their_pub = x25519_dalek::PublicKey::from(peer_array);
         let shared_secret = self.priv_key.diffie_hellman(&their_pub);
         Ok(crypto::SharedSecret::from(&shared_secret.as_bytes()[..]))
@@ -22,7 +22,7 @@ impl crypto::ActiveKeyExchange for KeyExchange {
         self.pub_key.as_bytes()
     }
 
-    fn group(&self) -> rustls::NamedGroup {
+    fn group(&self) -> rustls_lite::NamedGroup {
         X25519.name()
     }
 }
@@ -33,7 +33,7 @@ pub(crate) const ALL_KX_GROUPS: &[&dyn SupportedKxGroup] = &[&X25519];
 pub(crate) struct X25519;
 
 impl SupportedKxGroup for X25519 {
-    fn start(&self) -> Result<Box<dyn crypto::ActiveKeyExchange>, rustls::Error> {
+    fn start(&self) -> Result<Box<dyn crypto::ActiveKeyExchange>, rustls_lite::Error> {
         let priv_key = x25519_dalek::EphemeralSecret::random_from_rng(rand_core::OsRng);
         Ok(Box::new(KeyExchange {
             pub_key: (&priv_key).into(),
@@ -41,7 +41,7 @@ impl SupportedKxGroup for X25519 {
         }))
     }
 
-    fn name(&self) -> rustls::NamedGroup {
-        rustls::NamedGroup::X25519
+    fn name(&self) -> rustls_lite::NamedGroup {
+        rustls_lite::NamedGroup::X25519
     }
 }

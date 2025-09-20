@@ -2,14 +2,14 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::fmt::Debug;
 
-use hpke_rs_crypto::HpkeCrypto;
 use hpke_rs_crypto::types::{AeadAlgorithm, KdfAlgorithm, KemAlgorithm};
+use hpke_rs_crypto::HpkeCrypto;
 use hpke_rs_rust_crypto::HpkeRustCrypto;
-use rustls::crypto::hpke::{
+use rustls_lite::crypto::hpke::{
     EncapsulatedSecret, Hpke, HpkeAead as HpkeAeadId, HpkeKdf as HpkeKdfId, HpkeKem as HpkeKemId,
     HpkeOpener, HpkePrivateKey, HpkePublicKey, HpkeSealer, HpkeSuite, HpkeSymmetricCipherSuite,
 };
-use rustls::{Error, OtherError};
+use rustls_lite::{Error, OtherError};
 
 /// All supported HPKE suites.
 ///
@@ -187,9 +187,7 @@ struct HpkeRsSender {
 
 impl HpkeSealer for HpkeRsSender {
     fn seal(&mut self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Error> {
-        self.context
-            .seal(aad, plaintext)
-            .map_err(other_err)
+        self.context.seal(aad, plaintext).map_err(other_err)
     }
 }
 
@@ -200,9 +198,7 @@ struct HpkeRsReceiver {
 
 impl HpkeOpener for HpkeRsReceiver {
     fn open(&mut self, aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
-        self.context
-            .open(aad, ciphertext)
-            .map_err(other_err)
+        self.context.open(aad, ciphertext).map_err(other_err)
     }
 }
 
@@ -251,9 +247,7 @@ mod tests {
             let ct = sealer.seal(aad, pt).unwrap();
 
             // We should be able to set up an opener.
-            let mut opener = suite
-                .setup_opener(&enc, info, &sk)
-                .unwrap();
+            let mut opener = suite.setup_opener(&enc, info, &sk).unwrap();
             _ = format!("{opener:?}"); // Opener should be Debug.
 
             // Setting up an opener with an invalid private key should fail.
@@ -282,10 +276,6 @@ mod tests {
     #[test]
     fn test_fips() {
         // None of the rust-crypto backed hpke-rs suites should be considered FIPS approved.
-        assert!(
-            ALL_SUPPORTED_SUITES
-                .iter()
-                .all(|suite| !suite.fips())
-        );
+        assert!(ALL_SUPPORTED_SUITES.iter().all(|suite| !suite.fips()));
     }
 }

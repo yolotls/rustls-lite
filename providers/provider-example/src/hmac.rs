@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 
 use hmac::{Hmac, Mac};
-use rustls::crypto;
+use rustls_lite::crypto;
 use sha2::{Digest, Sha256};
 
 pub(crate) struct Sha256Hmac;

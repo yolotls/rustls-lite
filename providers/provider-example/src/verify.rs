@@ -1,11 +1,11 @@
 use der::Reader;
 use rsa::signature::Verifier;
-use rsa::{BigUint, RsaPublicKey, pkcs1v15, pss};
-use rustls::SignatureScheme;
-use rustls::crypto::WebPkiSupportedAlgorithms;
-use rustls::pki_types::{
-    AlgorithmIdentifier, InvalidSignature, SignatureVerificationAlgorithm, alg_id,
+use rsa::{pkcs1v15, pss, BigUint, RsaPublicKey};
+use rustls_lite::crypto::WebPkiSupportedAlgorithms;
+use rustls_lite::pki_types::{
+    alg_id, AlgorithmIdentifier, InvalidSignature, SignatureVerificationAlgorithm,
 };
+use rustls_lite::SignatureScheme;
 
 pub(crate) static ALGORITHMS: WebPkiSupportedAlgorithms = WebPkiSupportedAlgorithms {
     all: &[RSA_PSS_SHA256, RSA_PKCS1_SHA256],
@@ -78,9 +78,7 @@ fn decode_spki_spk(spki_spk: &[u8]) -> Result<RsaPublicKey, InvalidSignature> {
     // public_key: unfortunately this is not a whole SPKI, but just the key material.
     // decode the two integers manually.
     let mut reader = der::SliceReader::new(spki_spk).map_err(|_| InvalidSignature)?;
-    let ne: [der::asn1::UintRef<'_>; 2] = reader
-        .decode()
-        .map_err(|_| InvalidSignature)?;
+    let ne: [der::asn1::UintRef<'_>; 2] = reader.decode().map_err(|_| InvalidSignature)?;
 
     RsaPublicKey::new(
         BigUint::from_bytes_be(ne[0].as_bytes()),

@@ -1,6 +1,6 @@
 use alloc::boxed::Box;
 
-use rustls::crypto::hash;
+use rustls_lite::crypto::hash;
 use sha2::Digest;
 
 pub(crate) struct Sha256;
