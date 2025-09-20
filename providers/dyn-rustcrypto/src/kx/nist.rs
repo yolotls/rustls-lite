@@ -11,7 +11,7 @@ use elliptic_curve::{
     sec1::{FromEncodedPoint, ToEncodedPoint},
 };
 use rand_core::OsRng;
-use rustls::{Error, NamedGroup, PeerMisbehaved, crypto};
+use rustls_lite::{Error, NamedGroup, PeerMisbehaved, crypto};
 use sec1::point::ModulusSize;
 
 pub trait NistCurve: Curve + CurveArithmetic + PointCompression {

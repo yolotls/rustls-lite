@@ -1,8 +1,8 @@
 #[cfg(feature = "hash-sha256")]
 use crate::tls13::aead::CHACHA20_POLY1305;
 use crate::{hash, hmac, tls13_cipher_suite};
-use rustls::crypto::{CipherSuiteCommon, tls13::HkdfUsingHmac};
-use rustls::{CipherSuite, Tls13CipherSuite};
+use rustls_lite::crypto::{CipherSuiteCommon, tls13::HkdfUsingHmac};
+use rustls_lite::{CipherSuite, Tls13CipherSuite};
 
 #[cfg(feature = "hash-sha256")]
 tls13_cipher_suite!(

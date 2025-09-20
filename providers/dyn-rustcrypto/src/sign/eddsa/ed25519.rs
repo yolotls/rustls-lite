@@ -6,17 +6,19 @@ use alloc::{format, string::ToString};
 use crate::sign::GenericSigner;
 use core::marker::PhantomData;
 use ed25519_dalek::SigningKey;
-use rustls::{SignatureAlgorithm, SignatureScheme, sign::Signer};
+use rustls_lite::{SignatureAlgorithm, SignatureScheme, sign::Signer};
 
 #[cfg(feature = "der")]
 use pki_types::PrivateKeyDer;
+
+use rustls_lite::pki_types::SubjectPublicKeyInfoDer;
 
 #[derive(Debug)]
 pub struct Ed25519SigningKey(Arc<SigningKey>);
 
 #[cfg(feature = "der")]
 impl TryFrom<&PrivateKeyDer<'_>> for Ed25519SigningKey {
-    type Error = rustls::Error;
+    type Error = rustls_lite::Error;
 
     fn try_from(value: &PrivateKeyDer<'_>) -> Result<Self, Self::Error> {
         let pkey = match value {
@@ -36,11 +38,11 @@ impl TryFrom<&PrivateKeyDer<'_>> for Ed25519SigningKey {
             _ => Err("not supported".into()),
         };
         pkey.map(|kp| Self(Arc::new(kp)))
-            .map_err(rustls::Error::General)
+            .map_err(rustls_lite::Error::General)
     }
 }
 
-impl rustls::sign::SigningKey for Ed25519SigningKey {
+impl rustls_lite::sign::SigningKey for Ed25519SigningKey {
     fn choose_scheme(&self, offered: &[SignatureScheme]) -> Option<Box<dyn Signer>> {
         const SCHEME: SignatureScheme = SignatureScheme::ED25519;
         if offered.contains(&SCHEME) {
@@ -53,7 +55,10 @@ impl rustls::sign::SigningKey for Ed25519SigningKey {
             None
         }
     }
-
+    // TODO: impl Derive
+    fn public_key(&self) -> Option<SubjectPublicKeyInfoDer<'_>> {
+        None
+    }
     fn algorithm(&self) -> SignatureAlgorithm {
         SignatureAlgorithm::ED25519
     }

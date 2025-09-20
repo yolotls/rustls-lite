@@ -1,5 +1,5 @@
 use aead::Buffer;
-use rustls::crypto::cipher::{BorrowedPayload, PrefixedPayload};
+use rustls_lite::crypto::cipher::{BorrowedPayload, PrefixedPayload};
 
 #[cfg(feature = "gcm")]
 pub mod gcm;

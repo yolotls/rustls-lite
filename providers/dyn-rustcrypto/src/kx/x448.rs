@@ -3,21 +3,21 @@ use alloc::boxed::Box;
 
 use crypto::{SharedSecret, SupportedKxGroup};
 use rand_core::TryRngCore;
-use rustls::crypto::{self, ActiveKeyExchange};
+use rustls_lite::crypto::{self, ActiveKeyExchange};
 
 #[derive(Debug)]
 pub struct X448;
 
 impl crypto::SupportedKxGroup for X448 {
-    fn name(&self) -> rustls::NamedGroup {
-        rustls::NamedGroup::X448
+    fn name(&self) -> rustls_lite::NamedGroup {
+        rustls_lite::NamedGroup::X448
     }
 
-    fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, rustls::Error> {
+    fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, rustls_lite::Error> {
         let mut priv_key = [0u8; 56];
         rand_core::OsRng
             .try_fill_bytes(&mut priv_key)
-            .map_err(|_| rustls::Error::FailedToGetRandomBytes)?;
+            .map_err(|_| rustls_lite::Error::FailedToGetRandomBytes)?;
         let priv_key: x448::Secret = priv_key.into();
         let pub_key = x448::PublicKey::from(&priv_key);
 
@@ -31,14 +31,17 @@ pub struct X448KeyExchange {
 }
 
 impl ActiveKeyExchange for X448KeyExchange {
-    fn complete(self: Box<X448KeyExchange>, peer: &[u8]) -> Result<SharedSecret, rustls::Error> {
+    fn complete(
+        self: Box<X448KeyExchange>,
+        peer: &[u8],
+    ) -> Result<SharedSecret, rustls_lite::Error> {
         Ok(self
             .priv_key
             .as_diffie_hellman(
                 &x448::PublicKey::from_bytes(peer)
-                    .ok_or(rustls::PeerMisbehaved::InvalidKeyShare)?,
+                    .ok_or(rustls_lite::PeerMisbehaved::InvalidKeyShare)?,
             )
-            .ok_or(rustls::PeerMisbehaved::InvalidKeyShare)?
+            .ok_or(rustls_lite::PeerMisbehaved::InvalidKeyShare)?
             .as_bytes()
             .as_ref()
             .into())
@@ -48,7 +51,7 @@ impl ActiveKeyExchange for X448KeyExchange {
         self.pub_key.as_bytes()
     }
 
-    fn group(&self) -> rustls::NamedGroup {
+    fn group(&self) -> rustls_lite::NamedGroup {
         X448.name()
     }
 }

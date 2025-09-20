@@ -4,11 +4,13 @@ use alloc::{boxed::Box, sync::Arc, vec::Vec};
 use alloc::{format, string::ToString};
 
 use ed448_goldilocks::{Signature, SigningKey};
-use rustls::{SignatureAlgorithm, SignatureScheme, sign::Signer};
+use rustls_lite::{SignatureAlgorithm, SignatureScheme, sign::Signer};
 use signature::{SignatureEncoding, Signer as SignatureSigner};
 
 #[cfg(feature = "der")]
 use pki_types::PrivateKeyDer;
+
+use rustls_lite::pki_types::SubjectPublicKeyInfoDer;
 
 // Wrapper for Ed448 signature to implement SignatureEncoding
 #[derive(Debug, Clone)]
@@ -45,7 +47,7 @@ pub struct Ed448SigningKey(Arc<SigningKey>);
 
 #[cfg(feature = "der")]
 impl TryFrom<&PrivateKeyDer<'_>> for Ed448SigningKey {
-    type Error = rustls::Error;
+    type Error = rustls_lite::Error;
 
     fn try_from(value: &PrivateKeyDer<'_>) -> Result<Self, Self::Error> {
         let pkey = match value {
@@ -63,11 +65,11 @@ impl TryFrom<&PrivateKeyDer<'_>> for Ed448SigningKey {
             _ => Err("not supported".into()),
         };
         pkey.map(|kp| Self(Arc::new(kp)))
-            .map_err(rustls::Error::General)
+            .map_err(rustls_lite::Error::General)
     }
 }
 
-impl rustls::sign::SigningKey for Ed448SigningKey {
+impl rustls_lite::sign::SigningKey for Ed448SigningKey {
     fn choose_scheme(&self, offered: &[SignatureScheme]) -> Option<Box<dyn Signer>> {
         const SCHEME: SignatureScheme = SignatureScheme::ED448;
         if offered.contains(&SCHEME) {
@@ -78,6 +80,11 @@ impl rustls::sign::SigningKey for Ed448SigningKey {
         } else {
             None
         }
+    }
+
+    // TODO: Missing impl
+    fn public_key(&self) -> Option<SubjectPublicKeyInfoDer<'_>> {
+        None
     }
 
     fn algorithm(&self) -> SignatureAlgorithm {
@@ -93,7 +100,7 @@ pub struct Ed448Signer {
 }
 
 impl Signer for Ed448Signer {
-    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, rustls::Error> {
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, rustls_lite::Error> {
         let sig = self.key.sign(message);
         Ok(sig.to_bytes().to_vec())
     }

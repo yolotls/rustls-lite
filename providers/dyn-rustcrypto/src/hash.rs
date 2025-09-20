@@ -6,7 +6,7 @@ use digest::{Digest, OutputSizeUser};
 
 /// Trait to provide hash algorithm for different hash types
 pub trait HashAlgorithm {
-    const ALGORITHM: rustls::crypto::hash::HashAlgorithm;
+    const ALGORITHM: rustls_lite::crypto::hash::HashAlgorithm;
 }
 
 // Generic hash implementation
@@ -21,43 +21,43 @@ impl<H> GenericHash<H> {
     };
 }
 
-impl<H> rustls::crypto::hash::Hash for GenericHash<H>
+impl<H> rustls_lite::crypto::hash::Hash for GenericHash<H>
 where
     H: Digest + OutputSizeUser + Clone + Send + Sync + 'static + HashAlgorithm,
 {
-    fn start(&self) -> Box<dyn rustls::crypto::hash::Context> {
+    fn start(&self) -> Box<dyn rustls_lite::crypto::hash::Context> {
         Box::new(GenericHashContext(H::new()))
     }
 
-    fn hash(&self, data: &[u8]) -> rustls::crypto::hash::Output {
-        rustls::crypto::hash::Output::new(&H::digest(data)[..])
+    fn hash(&self, data: &[u8]) -> rustls_lite::crypto::hash::Output {
+        rustls_lite::crypto::hash::Output::new(&H::digest(data)[..])
     }
 
     fn output_len(&self) -> usize {
         <H as OutputSizeUser>::output_size()
     }
 
-    fn algorithm(&self) -> rustls::crypto::hash::HashAlgorithm {
+    fn algorithm(&self) -> rustls_lite::crypto::hash::HashAlgorithm {
         H::ALGORITHM
     }
 }
 
 pub struct GenericHashContext<H>(H);
 
-impl<H> rustls::crypto::hash::Context for GenericHashContext<H>
+impl<H> rustls_lite::crypto::hash::Context for GenericHashContext<H>
 where
     H: Digest + Clone + Send + Sync + 'static,
 {
-    fn fork_finish(&self) -> rustls::crypto::hash::Output {
-        rustls::crypto::hash::Output::new(&self.0.clone().finalize()[..])
+    fn fork_finish(&self) -> rustls_lite::crypto::hash::Output {
+        rustls_lite::crypto::hash::Output::new(&self.0.clone().finalize()[..])
     }
 
-    fn fork(&self) -> Box<dyn rustls::crypto::hash::Context> {
+    fn fork(&self) -> Box<dyn rustls_lite::crypto::hash::Context> {
         Box::new(GenericHashContext(self.0.clone()))
     }
 
-    fn finish(self: Box<Self>) -> rustls::crypto::hash::Output {
-        rustls::crypto::hash::Output::new(&self.0.finalize()[..])
+    fn finish(self: Box<Self>) -> rustls_lite::crypto::hash::Output {
+        rustls_lite::crypto::hash::Output::new(&self.0.finalize()[..])
     }
 
     fn update(&mut self, data: &[u8]) {
@@ -69,11 +69,11 @@ where
 macro_rules! impl_hash {
     ($name:ident, $hash:ty) => {
         impl HashAlgorithm for $hash {
-            const ALGORITHM: rustls::crypto::hash::HashAlgorithm =
-                rustls::crypto::hash::HashAlgorithm::$name;
+            const ALGORITHM: rustls_lite::crypto::hash::HashAlgorithm =
+                rustls_lite::crypto::hash::HashAlgorithm::$name;
         }
 
-        pub const $name: &dyn rustls::crypto::hash::Hash = &GenericHash::<$hash>::DEFAULT;
+        pub const $name: &dyn rustls_lite::crypto::hash::Hash = &GenericHash::<$hash>::DEFAULT;
     };
 }
 

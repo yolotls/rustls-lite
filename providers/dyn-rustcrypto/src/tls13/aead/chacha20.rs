@@ -1,5 +1,5 @@
-use rustls::ConnectionTrafficSecrets;
-use rustls::crypto::cipher::{AeadKey, Iv, UnsupportedOperationError};
+use rustls_lite::ConnectionTrafficSecrets;
+use rustls_lite::crypto::cipher::{AeadKey, Iv, UnsupportedOperationError};
 
 use crate::tls13::aead::common::{Extractor, Tls13AeadAlgorithmCommon};
 

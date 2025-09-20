@@ -1,4 +1,4 @@
-use rustls::{
+use rustls_lite::{
     ConnectionTrafficSecrets,
     crypto::cipher::{self, AeadKey, Iv},
 };

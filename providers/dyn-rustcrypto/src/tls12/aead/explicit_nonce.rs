@@ -5,8 +5,8 @@ use alloc::boxed::Box;
 
 use ::aead::{AeadInOut, Nonce, Tag};
 use ::crypto_common::KeyInit;
-use rustls::ConnectionTrafficSecrets;
-use rustls::crypto::cipher::{
+use rustls_lite::ConnectionTrafficSecrets;
+use rustls_lite::crypto::cipher::{
     self, AeadKey, InboundOpaqueMessage, InboundPlainMessage, KeyBlockShape, MessageDecrypter,
     MessageEncrypter, OutboundOpaqueMessage, OutboundPlainMessage, PrefixedPayload,
     Tls12AeadAlgorithm, make_tls12_aad,
@@ -33,7 +33,7 @@ where
         &mut self,
         m: OutboundPlainMessage<'_>,
         seq: u64,
-    ) -> Result<OutboundOpaqueMessage, rustls::Error> {
+    ) -> Result<OutboundOpaqueMessage, rustls_lite::Error> {
         let total_len = self.encrypted_payload_len(m.payload.len());
         let mut payload = PrefixedPayload::with_capacity(total_len);
         let aad = make_tls12_aad(seq, m.typ, m.version, m.payload.len());
@@ -45,11 +45,11 @@ where
         let tag = self
             .aead
             .encrypt_inout_detached(
-                &Nonce::<A>::try_from(&nonce[..]).map_err(|_| rustls::Error::EncryptError)?,
+                &Nonce::<A>::try_from(&nonce[..]).map_err(|_| rustls_lite::Error::EncryptError)?,
                 &aad,
                 (&mut payload.as_mut()[EXPLICIT_NONCE_LEN..]).into(),
             )
-            .map_err(|_| rustls::Error::EncryptError)?;
+            .map_err(|_| rustls_lite::Error::EncryptError)?;
         payload.extend(&tag);
         Ok(OutboundOpaqueMessage::new(m.typ, m.version, payload))
     }
@@ -74,14 +74,14 @@ where
         &mut self,
         mut m: InboundOpaqueMessage<'a>,
         seq: u64,
-    ) -> Result<InboundPlainMessage<'a>, rustls::Error> {
+    ) -> Result<InboundPlainMessage<'a>, rustls_lite::Error> {
         macro_rules! nonce_tag_len {
             () => {{ EXPLICIT_NONCE_LEN + A::TagSize::USIZE }};
         }
 
         // The payload must be large enough to hold the explicit nonce and the AEAD tag.
         if m.payload.len() < nonce_tag_len!() {
-            return Err(rustls::Error::DecryptError);
+            return Err(rustls_lite::Error::DecryptError);
         }
         // Calculate the length of the plaintext.
         let plaintext_len = m.payload.len() - nonce_tag_len!();
@@ -97,9 +97,9 @@ where
                     &Nonce::<A>::from_iter([self.dec_iv.as_ref(), nonce].concat()),
                     &make_tls12_aad(seq, m.typ, m.version, plaintext_len),
                     ciphertext.into(),
-                    &Tag::<A>::try_from(&tag[..]).map_err(|_| rustls::Error::DecryptError)?,
+                    &Tag::<A>::try_from(&tag[..]).map_err(|_| rustls_lite::Error::DecryptError)?,
                 )
-                .map_err(|_| rustls::Error::DecryptError)?;
+                .map_err(|_| rustls_lite::Error::DecryptError)?;
 
             // The plaintext is now at an offset in the payload buffer. We need to move it
             // to the beginning of the buffer to conform to the `InboundPlainMessage` requirements.
@@ -109,7 +109,7 @@ where
 
             Ok(m.into_plain_message())
         } else {
-            Err(rustls::Error::DecryptError)
+            Err(rustls_lite::Error::DecryptError)
         }
     }
 }

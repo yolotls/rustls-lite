@@ -1,5 +1,5 @@
 [package]
-name = "rustls-rustcrypto"
+name = "rustls-lite-dyn-rustcrypto"
 description = """
 Pure Rust cryptography provider for the Rustls TLS library using algorithm implementations from the
 RustCrypto organization
@@ -51,7 +51,7 @@ pki-types = { package = "rustls-pki-types", version = "1.12.0", default-features
 rand_core = { version = "0.9.3", default-features = false, features = [
     "os_rng",
 ], optional = true }
-rustls = { version = "0.23.31", default-features = false }
+rustls-lite = { path = "../../rustls-lite", version = "0.1.0-dev.0", default-features = false }
 webpki = { package = "rustls-webpki", version = "0.103.4", default-features = false, optional = true }
 
 [dev-dependencies]
@@ -59,7 +59,7 @@ bytes = { version = "1.10.1", default-features = false }
 itertools = { version = "0.14.0", default-features = false }
 rsa_098 = { package = "rsa", version = "0.9.8", features = ["sha2"] }
 signature_220 = { package = "signature", version = "2.2.0" }
-rustls = { version = "0.23.31", default-features = false, features = ["std"] }
+rustls-lite = { path = "../../rustls-lite", version = "0.1.0-dev.0", default-features = false }
 x509-cert = { version = "0.2.5", default-features = false, features = [
     "builder",
 ] }
@@ -67,7 +67,7 @@ rand_core_064 = { package = "rand_core", version = "0.6.4" }
 p256_0132 = { package = "p256", version = "0.13.2" }
 
 [features]
-default = ["std", "tls12", "zeroize", "full", "fast"]
+default = ["tls12", "zeroize", "full", "fast"]
 full = [
     "aead-full",
     "sign-full",
@@ -77,12 +77,9 @@ full = [
     "format",
 ]
 format = ["pem", "pkcs1", "pkcs8", "sec1"]
-logging = ["rustls/logging"]
-tls12 = ["rustls/tls12"]
+tls12 = []
 
-# RustCrypto is preparing to migrate to core::error::Error
-# and in before most of the use case for std is just std::error::Error 
-std = ["alloc", "rustls/std", "ed448-goldilocks?/std"]
+std = ["alloc", "ed448-goldilocks?/std"]
 alloc = [
     "ecdsa?/alloc",
     "ed448-goldilocks?/alloc",

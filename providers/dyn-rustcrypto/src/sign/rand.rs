@@ -2,8 +2,8 @@
 use alloc::{sync::Arc, vec::Vec};
 use core::marker::PhantomData;
 
-use rustls::sign::Signer;
-use rustls::{Error, SignatureScheme};
+use rustls_lite::sign::Signer;
+use rustls_lite::{Error, SignatureScheme};
 use signature::{RandomizedSigner, SignatureEncoding};
 
 #[derive(Debug)]
@@ -25,7 +25,7 @@ where
     fn sign(&self, message: &[u8]) -> Result<Vec<u8>, Error> {
         self.key
             .try_sign_with_rng(&mut rand_core::OsRng, message)
-            .map_err(|_| rustls::Error::General("signing failed".into()))
+            .map_err(|_| rustls_lite::Error::General("signing failed".into()))
             .map(|sig: S| sig.to_vec())
     }
 

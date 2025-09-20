@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 use alloc::boxed::Box;
 
 use aead::{AeadInOut, KeyInit, Nonce};
-use rustls::{
+use rustls_lite::{
     ConnectionTrafficSecrets, ContentType, ProtocolVersion,
     crypto::cipher::{
         self, AeadKey, InboundOpaqueMessage, InboundPlainMessage, Iv, MessageDecrypter,
@@ -29,7 +29,7 @@ where
         &mut self,
         m: OutboundPlainMessage<'_>,
         seq: u64,
-    ) -> Result<OutboundOpaqueMessage, rustls::Error> {
+    ) -> Result<OutboundOpaqueMessage, rustls_lite::Error> {
         let total_len = self.encrypted_payload_len(m.payload.len());
         let mut payload = PrefixedPayload::with_capacity(total_len);
 
@@ -39,11 +39,11 @@ where
         self.aead
             .encrypt_in_place(
                 &Nonce::<A>::try_from(&cipher::Nonce::new(&self.iv, seq).0[..])
-                    .map_err(|_| rustls::Error::EncryptError)?,
+                    .map_err(|_| rustls_lite::Error::EncryptError)?,
                 &make_tls13_aad(total_len),
                 &mut EncryptBufferAdapter(&mut payload),
             )
-            .map_err(|_| rustls::Error::EncryptError)
+            .map_err(|_| rustls_lite::Error::EncryptError)
             .map(|_| {
                 OutboundOpaqueMessage::new(
                     ContentType::ApplicationData,
@@ -71,15 +71,15 @@ where
         &mut self,
         mut m: InboundOpaqueMessage<'a>,
         seq: u64,
-    ) -> Result<InboundPlainMessage<'a>, rustls::Error> {
+    ) -> Result<InboundPlainMessage<'a>, rustls_lite::Error> {
         self.aead
             .decrypt_in_place(
                 &Nonce::<A>::try_from(&cipher::Nonce::new(&self.iv, seq).0[..])
-                    .map_err(|_| rustls::Error::DecryptError)?,
+                    .map_err(|_| rustls_lite::Error::DecryptError)?,
                 &make_tls13_aad(m.payload.len()),
                 &mut DecryptBufferAdapter(&mut m.payload),
             )
-            .map_err(|_| rustls::Error::DecryptError)?;
+            .map_err(|_| rustls_lite::Error::DecryptError)?;
 
         m.into_tls13_unpadded_message()
     }

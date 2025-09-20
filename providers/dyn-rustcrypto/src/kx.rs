@@ -1,4 +1,4 @@
-use rustls::crypto::SupportedKxGroup;
+use rustls_lite::crypto::SupportedKxGroup;
 
 pub const ALL_KX_GROUPS: &[&dyn SupportedKxGroup] = &[
     #[cfg(feature = "kx-x448")]

@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use crate::aead::{DecryptBufferAdapter, EncryptBufferAdapter};
 
 use ::chacha20poly1305::KeyInit;
-use rustls::{
+use rustls_lite::{
     ConnectionTrafficSecrets,
     crypto::cipher::{
         self, AeadKey, InboundOpaqueMessage, InboundPlainMessage, Iv, KeyBlockShape,
@@ -62,7 +62,7 @@ impl MessageEncrypter for Tls12AeadAlgorithmChacha20Poly1305Adapter {
         &mut self,
         m: OutboundPlainMessage<'_>,
         seq: u64,
-    ) -> Result<OutboundOpaqueMessage, rustls::Error> {
+    ) -> Result<OutboundOpaqueMessage, rustls_lite::Error> {
         let mut payload =
             PrefixedPayload::with_capacity(self.encrypted_payload_len(m.payload.len()));
 
@@ -75,7 +75,7 @@ impl MessageEncrypter for Tls12AeadAlgorithmChacha20Poly1305Adapter {
                 &mut EncryptBufferAdapter(&mut payload),
             )
             .map(|_| OutboundOpaqueMessage::new(m.typ, m.version, payload))
-            .map_err(|_| rustls::Error::EncryptError)
+            .map_err(|_| rustls_lite::Error::EncryptError)
     }
 
     fn encrypted_payload_len(&self, payload_len: usize) -> usize {
@@ -88,7 +88,7 @@ impl MessageDecrypter for Tls12AeadAlgorithmChacha20Poly1305Adapter {
         &mut self,
         mut m: InboundOpaqueMessage<'a>,
         seq: u64,
-    ) -> Result<InboundPlainMessage<'a>, rustls::Error> {
+    ) -> Result<InboundPlainMessage<'a>, rustls_lite::Error> {
         self.0
             .decrypt_in_place(
                 &cipher::Nonce::new(&self.1, seq).0.into(),
@@ -100,7 +100,7 @@ impl MessageDecrypter for Tls12AeadAlgorithmChacha20Poly1305Adapter {
                 ),
                 &mut DecryptBufferAdapter(&mut m.payload),
             )
-            .map_err(|_| rustls::Error::DecryptError)?;
+            .map_err(|_| rustls_lite::Error::DecryptError)?;
 
         Ok(m.into_plain_message())
     }

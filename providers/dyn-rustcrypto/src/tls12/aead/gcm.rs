@@ -1,5 +1,5 @@
-use rustls::ConnectionTrafficSecrets;
-use rustls::crypto::cipher::{self, AeadKey, Iv};
+use rustls_lite::ConnectionTrafficSecrets;
+use rustls_lite::crypto::cipher::{self, AeadKey, Iv};
 
 use super::explicit_nonce::{Extractor, Tls12AeadAlgorithmWithExplicitNonce};
 

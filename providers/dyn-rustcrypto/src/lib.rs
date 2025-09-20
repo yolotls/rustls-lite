@@ -37,16 +37,16 @@ extern crate alloc;
 use alloc::sync::Arc;
 
 use pki_types::PrivateKeyDer;
-use rustls::SupportedCipherSuite;
-use rustls::crypto::{CryptoProvider, GetRandomFailed, KeyProvider, SecureRandom};
-use rustls::sign::SigningKey;
+use rustls_lite::crypto::{CryptoProvider, GetRandomFailed, KeyProvider, SecureRandom};
+use rustls_lite::sign::SigningKey;
 
 #[derive(Debug)]
 pub struct Provider;
 
 pub fn provider() -> CryptoProvider {
     CryptoProvider {
-        cipher_suites: ALL_CIPHER_SUITES.to_vec(),
+        tls12_cipher_suites: tls12::suites::TLS12_SUITES.to_vec(),
+        tls13_cipher_suites: tls13::suites::TLS13_SUITES.to_vec(),
         kx_groups: kx::ALL_KX_GROUPS.to_vec(),
         signature_verification_algorithms: verify::ALGORITHMS,
         secure_random: &Provider,
@@ -73,20 +73,14 @@ impl KeyProvider for Provider {
     fn load_private_key(
         &self,
         #[allow(unused_variables)] key_der: PrivateKeyDer<'static>,
-    ) -> Result<Arc<dyn SigningKey>, rustls::Error> {
+    ) -> Result<Arc<dyn SigningKey>, rustls_lite::Error> {
         feature_eval_expr!(
             [feature = "sign"],
             sign::any_supported_type(&key_der),
-            else Err(rustls::Error::General("not key providers supported".into()))
+            else Err(rustls_lite::Error::General("not key providers supported".into()))
         )
     }
 }
-
-pub const ALL_CIPHER_SUITES: &[SupportedCipherSuite] = misc::const_concat_slices!(
-    SupportedCipherSuite,
-    feature_slice!([feature = "tls12"], tls12::suites::TLS12_SUITES),
-    tls13::suites::TLS13_SUITES
-);
 
 #[cfg(feature = "aead")]
 pub mod aead;
@@ -104,13 +98,3 @@ pub mod tls12;
 pub mod tls13;
 #[cfg(feature = "verify")]
 pub mod verify;
-
-const _: () = assert!(
-    !ALL_CIPHER_SUITES.is_empty(),
-    "At least one cipher suite should be enabled"
-);
-
-const _: () = assert!(
-    !kx::ALL_KX_GROUPS.is_empty(),
-    "At least one key exchange algorithm should be enabled"
-);

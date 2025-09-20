@@ -1,5 +1,5 @@
 #[cfg(any(feature = "ecdsa", feature = "rsa"))]
-use rustls::SignatureScheme;
+use rustls_lite::SignatureScheme;
 
 #[cfg(feature = "ecdsa")]
 pub const TLS12_ECDSA_SCHEMES: &[SignatureScheme] = &[

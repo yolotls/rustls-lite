@@ -4,8 +4,8 @@ use crate::const_concat_slices;
 use crate::feature_slice;
 
 use pki_types::SignatureVerificationAlgorithm;
-use rustls::SignatureScheme;
-use rustls::crypto::WebPkiSupportedAlgorithms;
+use rustls_lite::SignatureScheme;
+use rustls_lite::crypto::WebPkiSupportedAlgorithms;
 
 pub(crate) enum Error {
     #[cfg(feature = "signature")]

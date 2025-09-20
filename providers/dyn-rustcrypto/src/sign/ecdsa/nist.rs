@@ -4,8 +4,10 @@ use core::fmt::Debug;
 use core::marker::PhantomData;
 
 use crate::sign::rand::GenericRandomizedSigner;
-use rustls::sign::SigningKey;
-use rustls::{SignatureAlgorithm, SignatureScheme};
+use rustls_lite::sign::SigningKey;
+use rustls_lite::{SignatureAlgorithm, SignatureScheme};
+
+use rustls_lite::pki_types::SubjectPublicKeyInfoDer;
 
 #[cfg(feature = "der")]
 use ::pki_types::PrivateKeyDer;
@@ -31,7 +33,7 @@ where
     SigningKey: EcdsaKey + Send + Sync + 'static + From<SecretKey>,
     Signature: Send + Sync + 'static,
 {
-    type Error = rustls::Error;
+    type Error = rustls_lite::Error;
 
     fn try_from(value: &PrivateKeyDer<'_>) -> Result<Self, Self::Error> {
         let pkey = match value {
@@ -50,7 +52,7 @@ where
             _phantom: PhantomData,
             _phantom_sk: PhantomData,
         })
-        .map_err(rustls::Error::General)
+        .map_err(rustls_lite::Error::General)
     }
 }
 
@@ -68,7 +70,10 @@ where
     SK: Send + Sync + 'static + Debug + ecdsa::signature::RandomizedSigner<SIG>,
     SIG: Send + Sync + 'static + Debug + ecdsa::signature::SignatureEncoding,
 {
-    fn choose_scheme(&self, offered: &[SignatureScheme]) -> Option<Box<dyn rustls::sign::Signer>> {
+    fn choose_scheme(
+        &self,
+        offered: &[SignatureScheme],
+    ) -> Option<Box<dyn rustls_lite::sign::Signer>> {
         if offered.contains(&self.scheme) {
             Some(Box::new(GenericRandomizedSigner::<SIG, SK> {
                 _marker: PhantomData,
@@ -78,6 +83,10 @@ where
         } else {
             None
         }
+    }
+
+    fn public_key(&self) -> Option<SubjectPublicKeyInfoDer<'_>> {
+        None
     }
 
     fn algorithm(&self) -> SignatureAlgorithm {

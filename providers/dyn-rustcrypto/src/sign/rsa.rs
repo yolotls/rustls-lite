@@ -4,8 +4,8 @@ use alloc::{boxed::Box, sync::Arc};
 use alloc::{format, string::ToString};
 
 use rsa::RsaPrivateKey;
-use rustls::sign::{Signer, SigningKey};
-use rustls::{SignatureAlgorithm, SignatureScheme};
+use rustls_lite::sign::{Signer, SigningKey};
+use rustls_lite::{SignatureAlgorithm, SignatureScheme};
 
 #[cfg(feature = "hash-sha256")]
 use sha2::Sha256;
@@ -16,6 +16,8 @@ use sha2::Sha512;
 
 #[cfg(feature = "der")]
 use pki_types::PrivateKeyDer;
+
+use rustls_lite::pki_types::SubjectPublicKeyInfoDer;
 
 const ALL_RSA_SCHEMES: &[SignatureScheme] = &[
     #[cfg(all(feature = "rsa-pss", feature = "hash-sha512"))]
@@ -37,7 +39,7 @@ pub struct RsaSigningKey(RsaPrivateKey);
 
 #[cfg(feature = "der")]
 impl TryFrom<&PrivateKeyDer<'_>> for RsaSigningKey {
-    type Error = rustls::Error;
+    type Error = rustls_lite::Error;
 
     fn try_from(value: &PrivateKeyDer<'_>) -> Result<Self, Self::Error> {
         let pkey = match value {
@@ -57,7 +59,7 @@ impl TryFrom<&PrivateKeyDer<'_>> for RsaSigningKey {
             _ => Err("not supported".into()),
         };
 
-        pkey.map(Self).map_err(rustls::Error::General)
+        pkey.map(Self).map_err(rustls_lite::Error::General)
     }
 }
 
@@ -99,6 +101,10 @@ impl SigningKey for RsaSigningKey {
                     _ => None,
                 }
             })
+    }
+
+    fn public_key(&self) -> Option<SubjectPublicKeyInfoDer<'_>> {
+        None
     }
 
     fn algorithm(&self) -> SignatureAlgorithm {

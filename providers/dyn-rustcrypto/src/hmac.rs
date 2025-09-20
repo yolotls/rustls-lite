@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use core::marker::PhantomData;
 use crypto_common::OutputSizeUser;
 use hmac::{EagerHash, Hmac};
-use rustls::crypto::hmac::{Hmac as RustlsHmac, Key, Tag};
+use rustls_lite::crypto::hmac::{Hmac as RustlsHmac, Key, Tag};
 
 pub trait HmacHash: EagerHash + Send + Sync + 'static {}
 

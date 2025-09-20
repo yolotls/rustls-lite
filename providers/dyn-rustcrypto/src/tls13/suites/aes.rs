@@ -8,8 +8,8 @@ use crate::tls13::aead::gcm::AES_128_GCM;
 use crate::tls13::aead::gcm::AES_256_GCM;
 use crate::tls13_cipher_suite;
 use crate::{hash, hmac};
-use rustls::crypto::{CipherSuiteCommon, tls13::HkdfUsingHmac};
-use rustls::{CipherSuite, SupportedCipherSuite, Tls13CipherSuite};
+use rustls_lite::crypto::{CipherSuiteCommon, tls13::HkdfUsingHmac};
+use rustls_lite::{CipherSuite, Tls13CipherSuite};
 
 #[cfg(all(feature = "gcm", feature = "hash-sha256"))]
 tls13_cipher_suite!(
@@ -47,24 +47,24 @@ tls13_cipher_suite!(
     AES_128_CCM_8
 );
 
-pub const TLS13_AES_SUITES: &[SupportedCipherSuite] = const_concat_slices!(
-    SupportedCipherSuite,
+pub const TLS13_AES_SUITES: &[&Tls13CipherSuite] = const_concat_slices!(
+    &Tls13CipherSuite,
     feature_slice!(
         [feature = "gcm"],
         &[
             #[cfg(feature = "hash-sha256")]
-            SupportedCipherSuite::Tls13(&TLS13_AES_128_GCM_SHA256),
+            &TLS13_AES_128_GCM_SHA256,
             #[cfg(feature = "hash-sha384")]
-            SupportedCipherSuite::Tls13(&TLS13_AES_256_GCM_SHA384),
+            &TLS13_AES_256_GCM_SHA384,
         ]
     ),
     feature_slice!(
         [feature = "ccm"],
         &[
             #[cfg(feature = "hash-sha256")]
-            SupportedCipherSuite::Tls13(&TLS13_AES_128_CCM_SHA256),
+            &TLS13_AES_128_CCM_SHA256,
             #[cfg(feature = "hash-sha256")]
-            SupportedCipherSuite::Tls13(&TLS13_AES_128_CCM_8_SHA256),
+            &TLS13_AES_128_CCM_8_SHA256,
         ]
     )
 );
