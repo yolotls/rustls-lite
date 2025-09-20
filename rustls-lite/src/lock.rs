@@ -5,12 +5,10 @@ mod no_std_lock {
     use core::fmt::Debug;
     use core::ops::DerefMut;
 
-    use crate::sync::Arc;
-
     /// A no-std compatible wrapper around [`Lock`].
     #[derive(Debug)]
     pub struct Mutex<T> {
-        inner: Arc<dyn Lock<T>>,
+        inner: dyn Lock<T>,
     }
 
     impl<T: Send + 'static> Mutex<T> {
@@ -43,7 +41,7 @@ mod no_std_lock {
     /// A lock builder.
     pub trait MakeMutex {
         /// Create a new mutex.
-        fn make_mutex<T>(value: T) -> Arc<dyn Lock<T>>
+        fn make_mutex<T>(value: T) -> dyn Lock<T>
         where
             T: Send + 'static;
     }

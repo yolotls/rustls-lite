@@ -9,13 +9,12 @@ use subtle::ConstantTimeEq;
 
 use super::client_conn::ClientConnectionData;
 use super::hs::ClientContext;
-use crate::ConnectionTrafficSecrets;
 use crate::check::{inappropriate_handshake_message, inappropriate_message};
 use crate::client::common::{ClientAuthDetails, ServerCertDetails};
-use crate::client::{ClientConfig, hs};
+use crate::client::{hs, ClientConfig};
 use crate::common_state::{CommonState, HandshakeKind, KxState, Side, State};
-use crate::conn::ConnectionRandoms;
 use crate::conn::kernel::{Direction, KernelContext, KernelState};
+use crate::conn::ConnectionRandoms;
 use crate::crypto::KeyExchangeAlgorithm;
 use crate::enums::{
     AlertDescription, CertificateType, ContentType, HandshakeType, ProtocolVersion,
@@ -23,7 +22,7 @@ use crate::enums::{
 use crate::error::{Error, InvalidMessage, PeerIncompatible, PeerMisbehaved};
 use crate::hash_hs::HandshakeHash;
 use crate::log::{debug, trace, warn};
-use crate::msgs::base::{Payload, PayloadU8, PayloadU16};
+use crate::msgs::base::{Payload, PayloadU16, PayloadU8};
 use crate::msgs::ccs::ChangeCipherSpecPayload;
 use crate::msgs::handshake::{
     CertificateChain, ClientDhParams, ClientEcdhParams, ClientKeyExchangeParams,
@@ -34,11 +33,11 @@ use crate::msgs::message::{Message, MessagePayload};
 use crate::msgs::persist;
 use crate::sign::Signer;
 use crate::suites::PartiallyExtractedSecrets;
-use crate::sync::Arc;
 use crate::tls12::{self, ConnectionSecrets, Tls12CipherSuite};
 use crate::verify::{
     self, DigitallySignedStruct, PeerIdentity, ServerIdentity, SignatureVerificationInput,
 };
+use crate::ConnectionTrafficSecrets;
 
 mod server_hello {
     use super::*;
@@ -63,26 +62,17 @@ mod server_hello {
             cx: &mut ClientContext<'_>,
         ) -> hs::NextStateOrError<'static> {
             // Start our handshake hash, and input the server-hello.
-            let mut transcript = st
-                .transcript_buffer
-                .start_hash(suite.common.hash_provider);
+            let mut transcript = st.transcript_buffer.start_hash(suite.common.hash_provider);
             transcript.add_message(message);
 
             let mut randoms = ConnectionRandoms::new(st.input.random, server_hello.random);
-            randoms
-                .server
-                .clone_from_slice(&server_hello.random.0[..]);
+            randoms.server.clone_from_slice(&server_hello.random.0[..]);
 
             // Look for TLS1.3 downgrade signal in server random
             // both the server random and TLS12_DOWNGRADE_SENTINEL are
             // public values and don't require constant time comparison
             let has_downgrade_marker = randoms.server[24..] == tls12::DOWNGRADE_SENTINEL;
-            if st
-                .input
-                .config
-                .supports_version(ProtocolVersion::TLSv1_3)
-                && has_downgrade_marker
-            {
+            if st.input.config.supports_version(ProtocolVersion::TLSv1_3) && has_downgrade_marker {
                 return Err({
                     cx.common.send_fatal_alert(
                         AlertDescription::IllegalParameter,
@@ -114,18 +104,13 @@ mod server_hello {
                 ..
             } = st.input;
 
-            let resuming_session = st
-                .input
-                .resuming
-                .and_then(|resuming| match resuming.value {
-                    ClientSessionValue::Tls12(inner) => Some(inner),
-                    ClientSessionValue::Tls13(_) => None,
-                });
+            let resuming_session = st.input.resuming.and_then(|resuming| match resuming.value {
+                ClientSessionValue::Tls12(inner) => Some(inner),
+                ClientSessionValue::Tls13(_) => None,
+            });
 
             // Doing EMS?
-            let using_ems = server_hello
-                .extended_master_secret_ack
-                .is_some();
+            let using_ems = server_hello.extended_master_secret_ack.is_some();
             if config.require_ems && !using_ems {
                 return Err({
                     cx.common.send_fatal_alert(
@@ -136,10 +121,7 @@ mod server_hello {
             }
 
             // Might the server send a ticket?
-            let must_issue_new_ticket = if server_hello
-                .session_ticket_ack
-                .is_some()
-            {
+            let must_issue_new_ticket = if server_hello.session_ticket_ack.is_some() {
                 debug!("Server supports tickets");
                 true
             } else {
@@ -148,9 +130,7 @@ mod server_hello {
 
             // Might the server send a CertificateStatus between Certificate and
             // ServerKeyExchange?
-            let may_send_cert_status = server_hello
-                .certificate_status_request_ack
-                .is_some();
+            let may_send_cert_status = server_hello.certificate_status_request_ack.is_some();
             if may_send_cert_status {
                 debug!("Server may staple OCSP response");
             }
@@ -177,8 +157,7 @@ mod server_hello {
                         &secrets.randoms.client,
                         secrets.master_secret(),
                     );
-                    cx.common
-                        .start_encryption_tls12(&secrets, Side::Client);
+                    cx.common.start_encryption_tls12(&secrets, Side::Client);
 
                     // Since we're resuming, we verified the certificate and
                     // proof of possession in the prior session.
@@ -238,7 +217,7 @@ mod server_hello {
 }
 
 struct ExpectCertificate {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -303,7 +282,7 @@ impl State<ClientConnectionData> for ExpectCertificate {
 }
 
 struct ExpectCertificateStatusOrServerKx<'m> {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -385,7 +364,7 @@ impl State<ClientConnectionData> for ExpectCertificateStatusOrServerKx<'_> {
 }
 
 struct ExpectCertificateStatus<'a> {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -452,7 +431,7 @@ impl State<ClientConnectionData> for ExpectCertificateStatus<'_> {
 }
 
 struct ExpectServerKx<'a> {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -480,14 +459,12 @@ impl State<ClientConnectionData> for ExpectServerKx<'_> {
         )?;
         self.transcript.add_message(&m);
 
-        let kx = opaque_kx
-            .unwrap_given_kxa(self.suite.kx)
-            .ok_or_else(|| {
-                cx.common.send_fatal_alert(
-                    AlertDescription::DecodeError,
-                    InvalidMessage::MissingKeyExchange,
-                )
-            })?;
+        let kx = opaque_kx.unwrap_given_kxa(self.suite.kx).ok_or_else(|| {
+            cx.common.send_fatal_alert(
+                AlertDescription::DecodeError,
+                InvalidMessage::MissingKeyExchange,
+            )
+        })?;
 
         // Save the signature and signed parameters for later verification.
         let mut kx_params = Vec::new();
@@ -654,7 +631,7 @@ impl ServerKxDetails {
 // Existence of the CertificateRequest tells us the server is asking for
 // client auth.  Otherwise we go straight to ServerHelloDone.
 struct ExpectServerDoneOrCertReq<'a> {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -736,7 +713,7 @@ impl State<ClientConnectionData> for ExpectServerDoneOrCertReq<'_> {
 }
 
 struct ExpectCertificateRequest<'a> {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -775,9 +752,7 @@ impl State<ClientConnectionData> for ExpectCertificateRequest<'_> {
         const NO_CONTEXT: Option<Vec<u8>> = None; // TLS 1.2 doesn't use a context.
         let no_compression = None; // or compression
         let client_auth = ClientAuthDetails::resolve(
-            self.config
-                .client_auth_cert_resolver
-                .as_ref(),
+            self.config.client_auth_cert_resolver.as_ref(),
             Some(&certreq.canames),
             &certreq.sigschemes,
             NO_CONTEXT,
@@ -818,7 +793,7 @@ impl State<ClientConnectionData> for ExpectCertificateRequest<'_> {
 }
 
 struct ExpectServerDone<'a> {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -899,10 +874,7 @@ impl State<ClientConnectionData> for ExpectServerDone<'_> {
                 ocsp_response: &st.server_cert.ocsp_response,
                 now: st.config.current_time()?,
             })
-            .map_err(|err| {
-                cx.common
-                    .send_cert_verify_error_alert(err)
-            })?;
+            .map_err(|err| cx.common.send_cert_verify_error_alert(err))?;
 
         // 2.
         // Build up the contents of the signed message.
@@ -931,10 +903,7 @@ impl State<ClientConnectionData> for ExpectServerDone<'_> {
                     signer: &identity.as_signer(),
                     signature,
                 })
-                .map_err(|err| {
-                    cx.common
-                        .send_cert_verify_error_alert(err)
-                })?
+                .map_err(|err| cx.common.send_cert_verify_error_alert(err))?
         };
         cx.common.peer_identity = Some(identity);
 
@@ -983,9 +952,7 @@ impl State<ClientConnectionData> for ExpectServerDone<'_> {
         let mut transcript = st.transcript;
         emit_client_kx(&mut transcript, st.suite.kx, cx.common, kx.pub_key());
         // Note: EMS handshake hash only runs up to ClientKeyExchange.
-        let ems_seed = st
-            .using_ems
-            .then(|| transcript.current_hash());
+        let ems_seed = st.using_ems.then(|| transcript.current_hash());
 
         // 4c.
         if let Some(ClientAuthDetails::Verify { signer, .. }) = &st.client_auth {
@@ -1017,11 +984,8 @@ impl State<ClientConnectionData> for ExpectServerDone<'_> {
             &secrets.randoms.client,
             secrets.master_secret(),
         );
-        cx.common
-            .start_encryption_tls12(&secrets, Side::Client);
-        cx.common
-            .record_layer
-            .start_encrypting();
+        cx.common.start_encryption_tls12(&secrets, Side::Client);
+        cx.common.record_layer.start_encrypting();
 
         // 5.
         emit_finished(&secrets, &mut transcript, cx.common);
@@ -1075,7 +1039,7 @@ impl State<ClientConnectionData> for ExpectServerDone<'_> {
 }
 
 struct ExpectNewTicket {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     secrets: ConnectionSecrets,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
@@ -1126,7 +1090,7 @@ impl State<ClientConnectionData> for ExpectNewTicket {
 
 // -- Waiting for their CCS --
 struct ExpectCcs {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     secrets: ConnectionSecrets,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
@@ -1162,9 +1126,7 @@ impl State<ClientConnectionData> for ExpectCcs {
         cx.common.check_aligned_handshake()?;
 
         // Note: msgs layer validates trivial contents of CCS.
-        cx.common
-            .record_layer
-            .start_decrypting();
+        cx.common.record_layer.start_decrypting();
 
         Ok(Box::new(ExpectFinished {
             config: self.config,
@@ -1187,7 +1149,7 @@ impl State<ClientConnectionData> for ExpectCcs {
 }
 
 struct ExpectFinished {
-    config: Arc<ClientConfig>,
+    config: ClientConfig,
     resuming_session: Option<persist::Tls12ClientSessionValue>,
     session_id: SessionId,
     server_name: ServerName<'static>,
@@ -1207,7 +1169,7 @@ impl ExpectFinished {
         // original ticket again.
         let (mut ticket, lifetime) = match self.ticket.take() {
             Some(nst) => (nst.ticket, nst.lifetime_hint),
-            None => (Arc::new(PayloadU16::empty()), 0),
+            None => (PayloadU16::empty(), 0),
         };
 
         if ticket.0.is_empty() {
@@ -1288,14 +1250,11 @@ impl State<ClientConnectionData> for ExpectFinished {
 
         if st.resuming {
             emit_ccs(cx.common);
-            cx.common
-                .record_layer
-                .start_encrypting();
+            cx.common.record_layer.start_encrypting();
             emit_finished(&st.secrets, &mut st.transcript, cx.common);
         }
 
-        cx.common
-            .start_traffic(&mut cx.sendable_plaintext);
+        cx.common.start_traffic(&mut cx.sendable_plaintext);
 
         let extracted_secrets = st
             .config
@@ -1348,9 +1307,7 @@ impl State<ClientConnectionData> for ExpectTraffic {
         Self: 'm,
     {
         match m.payload {
-            MessagePayload::ApplicationData(payload) => cx
-                .common
-                .take_received_plaintext(payload),
+            MessagePayload::ApplicationData(payload) => cx.common.take_received_plaintext(payload),
             payload => {
                 return Err(inappropriate_message(
                     &payload,

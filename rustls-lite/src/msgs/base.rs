@@ -7,8 +7,8 @@ use zeroize::Zeroize;
 
 use crate::error::InvalidMessage;
 use crate::msgs::codec::{
-    self, CERTIFICATE_MAX_SIZE_LIMIT, Codec, LengthPrefixedBuffer, ListLength, Reader,
-    TlsListElement,
+    self, Codec, LengthPrefixedBuffer, ListLength, Reader, TlsListElement,
+    CERTIFICATE_MAX_SIZE_LIMIT,
 };
 
 /// An externally length'd payload

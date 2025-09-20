@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 
 use zeroize::Zeroize;
 
-use super::{ActiveKeyExchange, hmac};
+use super::{hmac, ActiveKeyExchange};
 use crate::error::Error;
 use crate::version::TLS13;
 
@@ -14,13 +14,8 @@ impl HkdfExpanderUsingHmac {
     fn expand_unchecked(&self, info: &[&[u8]], output: &mut [u8]) {
         let mut term = hmac::Tag::new(b"");
 
-        for (n, chunk) in output
-            .chunks_mut(self.0.tag_len())
-            .enumerate()
-        {
-            term = self
-                .0
-                .sign_concat(term.as_ref(), info, &[(n + 1) as u8]);
+        for (n, chunk) in output.chunks_mut(self.0.tag_len()).enumerate() {
+            term = self.0.sign_concat(term.as_ref(), info, &[(n + 1) as u8]);
             chunk.copy_from_slice(&term.as_ref()[..chunk.len()]);
         }
     }
@@ -62,8 +57,7 @@ impl Hkdf for HkdfUsingHmac<'_> {
 
     fn extract_from_secret(&self, salt: Option<&[u8]>, secret: &[u8]) -> Box<dyn HkdfExpander> {
         Box::new(HkdfExpanderUsingHmac(
-            self.0
-                .with_key(&self.extract_prk_from_secret(salt, secret)),
+            self.0.with_key(&self.extract_prk_from_secret(salt, secret)),
         ))
     }
 
@@ -72,9 +66,7 @@ impl Hkdf for HkdfUsingHmac<'_> {
     }
 
     fn hmac_sign(&self, key: &OkmBlock, message: &[u8]) -> hmac::Tag {
-        self.0
-            .with_key(key.as_ref())
-            .sign(&[message])
+        self.0.with_key(key.as_ref()).sign(&[message])
     }
 }
 
@@ -85,11 +77,7 @@ impl HkdfPrkExtract for HkdfUsingHmac<'_> {
             Some(salt) => salt,
             None => &zeroes[..self.0.hash_output_len()],
         };
-        self.0
-            .with_key(salt)
-            .sign(&[secret])
-            .as_ref()
-            .to_vec()
+        self.0.with_key(salt).sign(&[secret]).as_ref().to_vec()
     }
 }
 

@@ -5,11 +5,10 @@ use pki_types::{CertificateDer, PrivateKeyDer};
 
 use super::client_conn::Resumption;
 use crate::builder::{ConfigBuilder, WantsVerifier};
-use crate::client::{ClientConfig, EchMode, ResolvesClientCert, handy};
+use crate::client::{handy, ClientConfig, EchMode, ResolvesClientCert};
 use crate::error::{ApiMisuse, Error};
 use crate::key_log::NoKeyLog;
 use crate::sign::{CertifiedKey, SingleCertAndKey};
-use crate::sync::Arc;
 use crate::webpki::{self, WebPkiServerVerifier};
 use crate::{compress, verify};
 
@@ -46,11 +45,9 @@ impl ConfigBuilder<ClientConfig, WantsVerifier> {
     /// ```
     pub fn with_root_certificates(
         self,
-        root_store: impl Into<Arc<webpki::RootCertStore>>,
+        root_store: impl Into<webpki::RootCertStore>,
     ) -> ConfigBuilder<ClientConfig, WantsClientCert> {
-        let algorithms = self
-            .provider
-            .signature_verification_algorithms;
+        let algorithms = self.provider.signature_verification_algorithms;
         self.with_webpki_verifier(
             WebPkiServerVerifier::new_without_revocation(root_store, algorithms).into(),
         )
@@ -62,7 +59,7 @@ impl ConfigBuilder<ClientConfig, WantsVerifier> {
     /// [`webpki::WebPkiServerVerifier::builder_with_provider`] for more information.
     pub fn with_webpki_verifier(
         self,
-        verifier: Arc<WebPkiServerVerifier>,
+        verifier: WebPkiServerVerifier,
     ) -> ConfigBuilder<ClientConfig, WantsClientCert> {
         ConfigBuilder {
             state: WantsClientCert {
@@ -87,8 +84,7 @@ pub(super) mod danger {
     use core::marker::PhantomData;
 
     use crate::client::WantsClientCert;
-    use crate::sync::Arc;
-    use crate::{ClientConfig, ConfigBuilder, WantsVerifier, verify};
+    use crate::{verify, ClientConfig, ConfigBuilder, WantsVerifier};
 
     /// Accessor for dangerous configuration options.
     #[derive(Debug)]
@@ -101,7 +97,7 @@ pub(super) mod danger {
         /// Set a custom certificate verifier.
         pub fn with_custom_certificate_verifier(
             self,
-            verifier: Arc<dyn verify::ServerCertVerifier>,
+            verifier: dyn verify::ServerCertVerifier,
         ) -> ConfigBuilder<ClientConfig, WantsClientCert> {
             ConfigBuilder {
                 state: WantsClientCert {
@@ -122,7 +118,7 @@ pub(super) mod danger {
 /// For more information, see the [`ConfigBuilder`] documentation.
 #[derive(Clone)]
 pub struct WantsClientCert {
-    verifier: Arc<dyn verify::ServerCertVerifier>,
+    verifier: dyn verify::ServerCertVerifier,
     client_ech_mode: Option<EchMode>,
 }
 
@@ -142,29 +138,25 @@ impl ConfigBuilder<ClientConfig, WantsClientCert> {
         key_der: PrivateKeyDer<'static>,
     ) -> Result<ClientConfig, Error> {
         let certified_key = CertifiedKey::from_der(cert_chain, key_der, &self.provider)?;
-        self.with_client_cert_resolver(Arc::new(SingleCertAndKey::from(certified_key)))
+        self.with_client_cert_resolver(SingleCertAndKey::from(certified_key))
     }
 
     /// Do not support client auth.
     pub fn with_no_client_auth(self) -> Result<ClientConfig, Error> {
-        self.with_client_cert_resolver(Arc::new(handy::FailResolveClientCert {}))
+        self.with_client_cert_resolver(handy::FailResolveClientCert {})
     }
 
     /// Sets a custom [`ResolvesClientCert`].
     pub fn with_client_cert_resolver(
         self,
-        client_auth_cert_resolver: Arc<dyn ResolvesClientCert>,
+        client_auth_cert_resolver: dyn ResolvesClientCert,
     ) -> Result<ClientConfig, Error> {
         self.provider.consistency_check()?;
 
         if self.state.client_ech_mode.is_some() {
             match (
-                self.provider
-                    .tls12_cipher_suites
-                    .is_empty(),
-                self.provider
-                    .tls13_cipher_suites
-                    .is_empty(),
+                self.provider.tls12_cipher_suites.is_empty(),
+                self.provider.tls13_cipher_suites.is_empty(),
             ) {
                 (_, true) => return Err(ApiMisuse::EchRequiresTls13Support.into()),
                 (false, _) => return Err(ApiMisuse::EchForbidsTls12Support.into()),
@@ -180,13 +172,13 @@ impl ConfigBuilder<ClientConfig, WantsClientCert> {
             client_auth_cert_resolver,
             enable_sni: true,
             verifier: self.state.verifier,
-            key_log: Arc::new(NoKeyLog {}),
+            key_log: NoKeyLog {},
             enable_secret_extraction: false,
             enable_early_data: false,
             require_ems: false,
             time_provider: self.time_provider,
             cert_compressors: compress::default_cert_compressors().to_vec(),
-            cert_compression_cache: Arc::new(compress::CompressionCache::default()),
+            cert_compression_cache: compress::CompressionCache::default(),
             cert_decompressors: compress::default_cert_decompressors().to_vec(),
             ech_mode: self.state.client_ech_mode,
         })

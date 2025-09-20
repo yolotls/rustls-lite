@@ -3,21 +3,20 @@ use alloc::vec::Vec;
 use pki_types::CertificateRevocationListDer;
 use webpki::{CertRevocationList, ExpirationPolicy, RevocationCheckDepth, UnknownStatusPolicy};
 
-use super::{VerifierBuilderError, pki_error};
-#[cfg(doc)]
-use crate::ConfigBuilder;
+use super::{pki_error, VerifierBuilderError};
 #[cfg(doc)]
 use crate::crypto;
 use crate::crypto::{CryptoProvider, WebPkiSupportedAlgorithms};
 #[cfg(doc)]
 use crate::server::ServerConfig;
-use crate::sync::Arc;
 use crate::verify::{
     ClientCertVerified, ClientCertVerifier, ClientIdentity, HandshakeSignatureValid, NoClientAuth,
     PeerIdentity, SignatureVerificationInput,
 };
 use crate::webpki::parse_crls;
-use crate::webpki::verify::{ParsedCertificate, verify_tls12_signature, verify_tls13_signature};
+use crate::webpki::verify::{verify_tls12_signature, verify_tls13_signature, ParsedCertificate};
+#[cfg(doc)]
+use crate::ConfigBuilder;
 use crate::{ApiMisuse, DistinguishedName, Error, RootCertStore, SignatureScheme};
 
 /// A builder for configuring a `webpki` client certificate verifier.
@@ -25,7 +24,7 @@ use crate::{ApiMisuse, DistinguishedName, Error, RootCertStore, SignatureScheme}
 /// For more information, see the [`WebPkiClientVerifier`] documentation.
 #[derive(Debug, Clone)]
 pub struct ClientCertVerifierBuilder {
-    roots: Arc<RootCertStore>,
+    roots: RootCertStore,
     root_hint_subjects: Vec<DistinguishedName>,
     crls: Vec<CertificateRevocationListDer<'static>>,
     revocation_check_depth: RevocationCheckDepth,
@@ -36,10 +35,7 @@ pub struct ClientCertVerifierBuilder {
 }
 
 impl ClientCertVerifierBuilder {
-    pub(crate) fn new(
-        roots: Arc<RootCertStore>,
-        supported_algs: WebPkiSupportedAlgorithms,
-    ) -> Self {
+    pub(crate) fn new(roots: RootCertStore, supported_algs: WebPkiSupportedAlgorithms) -> Self {
         Self {
             root_hint_subjects: roots.subjects(),
             roots,
@@ -161,7 +157,7 @@ impl ClientCertVerifierBuilder {
     /// If `with_signature_verification_algorithms` was not called on the builder, a default set of
     /// signature verification algorithms is used, controlled by the selected [`CryptoProvider`].
     ///
-    /// Once built, the provided `Arc<dyn ClientCertVerifier>` can be used with a Rustls
+    /// Once built, the provided `dyn ClientCertVerifier` can be used with a Rustls
     /// [`ServerConfig`] to configure client certificate validation using
     /// [`with_client_cert_verifier`][ConfigBuilder<ClientConfig, WantsVerifier>::with_client_cert_verifier].
     ///
@@ -169,21 +165,21 @@ impl ClientCertVerifierBuilder {
     /// This function will return a [`VerifierBuilderError`] if:
     /// 1. No trust anchors have been provided.
     /// 2. DER encoded CRLs have been provided that can not be parsed successfully.
-    pub fn build(self) -> Result<Arc<dyn ClientCertVerifier>, VerifierBuilderError> {
+    pub fn build(self) -> Result<dyn ClientCertVerifier, VerifierBuilderError> {
         if self.roots.is_empty() {
             return Err(VerifierBuilderError::NoRootAnchors);
         }
 
-        Ok(Arc::new(WebPkiClientVerifier::new(
+        Ok(WebPkiClientVerifier::new(
             self.roots,
-            Arc::from(self.root_hint_subjects),
+            self.root_hint_subjects,
             parse_crls(self.crls)?,
             self.revocation_check_depth,
             self.unknown_revocation_policy,
             self.revocation_expiration_policy,
             self.anon_policy,
             self.supported_algs,
-        )))
+        ))
     }
 }
 
@@ -196,8 +192,8 @@ impl ClientCertVerifierBuilder {
 /// [^1]: <https://github.com/rustls/webpki>
 #[derive(Debug)]
 pub struct WebPkiClientVerifier {
-    roots: Arc<RootCertStore>,
-    root_hint_subjects: Arc<[DistinguishedName]>,
+    roots: RootCertStore,
+    root_hint_subjects: [DistinguishedName],
     crls: Vec<CertRevocationList<'static>>,
     revocation_check_depth: RevocationCheckDepth,
     unknown_revocation_policy: UnknownStatusPolicy,
@@ -217,7 +213,7 @@ impl WebPkiClientVerifier {
     /// Use [`Self::builder_with_provider`] if you wish to specify an explicit provider.
     ///
     /// For more information, see the [`ClientCertVerifierBuilder`] documentation.
-    pub fn builder(roots: Arc<RootCertStore>) -> ClientCertVerifierBuilder {
+    pub fn builder(roots: RootCertStore) -> ClientCertVerifierBuilder {
         Self::builder_with_provider(
             roots,
             CryptoProvider::get_default_or_install_from_crate_features(),
@@ -235,7 +231,7 @@ impl WebPkiClientVerifier {
     ///
     /// For more information, see the [`ClientCertVerifierBuilder`] documentation.
     pub fn builder_with_provider(
-        roots: Arc<RootCertStore>,
+        roots: RootCertStore,
         provider: &CryptoProvider,
     ) -> ClientCertVerifierBuilder {
         ClientCertVerifierBuilder::new(roots, provider.signature_verification_algorithms)
@@ -246,8 +242,8 @@ impl WebPkiClientVerifier {
     ///
     /// This is in contrast to using `WebPkiClientVerifier::builder().allow_unauthenticated().build()`,
     /// which will produce a verifier that will offer client authentication, but not require it.
-    pub fn no_client_auth() -> Arc<dyn ClientCertVerifier> {
-        Arc::new(NoClientAuth {})
+    pub fn no_client_auth() -> dyn ClientCertVerifier {
+        NoClientAuth {}
     }
 
     /// Construct a new `WebpkiClientVerifier`.
@@ -265,8 +261,8 @@ impl WebPkiClientVerifier {
     ///   clients can connect.
     /// * `supported_algs` specifies which signature verification algorithms should be used.
     pub(crate) fn new(
-        roots: Arc<RootCertStore>,
-        root_hint_subjects: Arc<[DistinguishedName]>,
+        roots: RootCertStore,
+        root_hint_subjects: [DistinguishedName],
         crls: Vec<CertRevocationList<'static>>,
         revocation_check_depth: RevocationCheckDepth,
         unknown_revocation_policy: UnknownStatusPolicy,
@@ -299,7 +295,7 @@ impl ClientCertVerifier for WebPkiClientVerifier {
         }
     }
 
-    fn root_hint_subjects(&self) -> Arc<[DistinguishedName]> {
+    fn root_hint_subjects(&self) -> [DistinguishedName] {
         self.root_hint_subjects.clone()
     }
 

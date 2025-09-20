@@ -7,10 +7,10 @@ use pki_types::{
 
 use super::anchors::RootCertStore;
 use super::pki_error;
-use crate::ApiMisuse;
 use crate::enums::SignatureScheme;
 use crate::error::{Error, PeerMisbehaved};
 use crate::verify::{HandshakeSignatureValid, SignatureVerificationInput, SignerPublicKey};
+use crate::ApiMisuse;
 
 /// Verify that the end-entity certificate `end_entity` is a valid server cert
 /// and chains to at least one of the trust anchors in the `roots` [RootCertStore].
@@ -86,10 +86,7 @@ pub struct WebPkiSupportedAlgorithms {
 impl WebPkiSupportedAlgorithms {
     /// Return all the `scheme` items in `mapping`, maintaining order.
     pub fn supported_schemes(&self) -> Vec<SignatureScheme> {
-        self.mapping
-            .iter()
-            .map(|item| item.0)
-            .collect()
+        self.mapping.iter().map(|item| item.0).collect()
     }
 
     /// Return the first item in `mapping` that matches `scheme`.
@@ -195,11 +192,7 @@ pub fn verify_tls13_signature(
     input: &SignatureVerificationInput<'_>,
     supported_schemes: &WebPkiSupportedAlgorithms,
 ) -> Result<HandshakeSignatureValid, Error> {
-    if !input
-        .signature
-        .scheme
-        .supported_in_tls13()
-    {
+    if !input.signature.scheme.supported_in_tls13() {
         return Err(PeerMisbehaved::SignedHandshakeWithUnadvertisedSigScheme.into());
     }
 

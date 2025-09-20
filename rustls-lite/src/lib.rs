@@ -25,7 +25,6 @@
 //   underneath.
 // - too_many_arguments: some things just need a lot of state, wrapping it
 //   doesn't necessarily make it easier to follow what's going on
-// - new_ret_no_self: we sometimes return `Arc<Self>`, which seems fine
 // - single_component_path_imports: our top-level `use log` import causes
 //   a false positive, https://github.com/rust-lang/rust-clippy/issues/5210
 // - new_without_default: for internal constructors, the indirection is not
@@ -69,15 +68,7 @@ mod log {
     pub(crate) use {_warn as warn, debug, error, trace};
 }
 
-/// This internal `sync` module aliases the `Arc` implementation to allow downstream forks
-/// of rustls targeting architectures without atomic pointers to replace the implementation
-/// with another implementation such as `portable_atomic_util::Arc` in one central location.
-mod sync {
-    #[allow(clippy::disallowed_types)]
-    pub(crate) type Arc<T> = alloc::sync::Arc<T>;
-    #[allow(clippy::disallowed_types)]
-    pub(crate) type Weak<T> = alloc::sync::Weak<T>;
-}
+// bye bye Arc. it was here and it will not be missed.
 
 #[macro_use]
 mod msgs;
@@ -173,18 +164,18 @@ pub mod internal {
 /// [`unbuffered-client`]: https://github.com/rustls/rustls/blob/main/examples/src/bin/unbuffered-client.rs
 /// [`unbuffered-server`]: https://github.com/rustls/rustls/blob/main/examples/src/bin/unbuffered-server.rs
 pub mod unbuffered {
-    pub use crate::conn::UnbufferedConnectionCommon;
     pub use crate::conn::unbuffered::{
         AppDataRecord, ConnectionState, EncodeError, EncodeTlsData, EncryptError,
         InsufficientSizeError, ReadEarlyData, ReadTraffic, TransmitTlsData, UnbufferedStatus,
         WriteTraffic,
     };
+    pub use crate::conn::UnbufferedConnectionCommon;
 }
 
 // The public interface is:
 pub use crate::builder::{ConfigBuilder, ConfigSide, WantsVerifier};
 pub use crate::common_state::{CommonState, HandshakeKind, IoState, Side};
-pub use crate::conn::{ConnectionCommon, KeyingMaterialExporter, SideData, kernel};
+pub use crate::conn::{kernel, ConnectionCommon, KeyingMaterialExporter, SideData};
 pub use crate::enums::{
     AlertDescription, CertificateCompressionAlgorithm, CertificateType, CipherSuite, ContentType,
     HandshakeType, ProtocolVersion, SignatureAlgorithm, SignatureScheme,
@@ -204,7 +195,7 @@ pub use crate::suites::{
 pub use crate::tls12::Tls12CipherSuite;
 pub use crate::tls13::Tls13CipherSuite;
 pub use crate::verify::{CertificateIdentity, DigitallySignedStruct, PeerIdentity};
-pub use crate::versions::{ALL_VERSIONS, DEFAULT_VERSIONS, SupportedProtocolVersion};
+pub use crate::versions::{SupportedProtocolVersion, ALL_VERSIONS, DEFAULT_VERSIONS};
 pub use crate::webpki::RootCertStore;
 
 /// Items for use in a client.
@@ -244,8 +235,8 @@ pub mod client {
 
     pub use crate::msgs::persist::{Tls12ClientSessionValue, Tls13ClientSessionValue};
     pub use crate::webpki::{
-        ServerCertVerifierBuilder, VerifierBuilderError, WebPkiServerVerifier,
-        verify_server_cert_signed_by_trust_anchor, verify_server_name,
+        verify_server_cert_signed_by_trust_anchor, verify_server_name, ServerCertVerifierBuilder,
+        VerifierBuilderError, WebPkiServerVerifier,
     };
 }
 
@@ -295,7 +286,7 @@ pub use server::ServerConfig;
 /// ALL_VERSIONS is a provided as an array of all of these values.
 pub mod version {
     pub use crate::versions::{
-        TLS12, TLS12_VERSION, TLS13, TLS13_VERSION, Tls12Version, Tls13Version,
+        Tls12Version, Tls13Version, TLS12, TLS12_VERSION, TLS13, TLS13_VERSION,
     };
 }
 
@@ -308,7 +299,7 @@ pub mod pki_types {
 /// Message signing interfaces.
 pub mod sign {
     pub use crate::crypto::signer::{
-        CertifiedKey, Signer, SigningKey, SingleCertAndKey, public_key_to_spki,
+        public_key_to_spki, CertifiedKey, Signer, SigningKey, SingleCertAndKey,
     };
 }
 
@@ -326,9 +317,9 @@ pub(crate) mod polyfill;
 #[cfg(feature = "hashbrown")]
 mod hash_map {
     #[cfg(feature = "hashbrown")]
-    pub(crate) use hashbrown::HashMap;
-    #[cfg(feature = "hashbrown")]
     pub(crate) use hashbrown::hash_map::Entry;
+    #[cfg(feature = "hashbrown")]
+    pub(crate) use hashbrown::HashMap;
 }
 
 mod sealed {

@@ -37,7 +37,6 @@ use crate::enums::CertificateCompressionAlgorithm;
 use crate::msgs::base::{Payload, PayloadU24};
 use crate::msgs::codec::Codec;
 use crate::msgs::handshake::{CertificatePayloadTls13, CompressedCertificatePayload};
-use crate::sync::Arc;
 
 /// Returns the supported `CertDecompressor` implementations enabled
 /// by crate features.
@@ -119,7 +118,7 @@ pub struct CompressionFailed;
 #[cfg(feature = "zlib")]
 mod feat_zlib_rs {
     use zlib_rs::c_api::Z_BEST_COMPRESSION;
-    use zlib_rs::{ReturnCode, deflate, inflate};
+    use zlib_rs::{deflate, inflate, ReturnCode};
 
     use super::*;
 
@@ -202,7 +201,7 @@ impl CompressionCache {
         &self,
         compressor: &dyn CertCompressor,
         original: &CertificatePayloadTls13<'_>,
-    ) -> Result<Arc<CompressionCacheEntry>, CompressionFailed> {
+    ) -> Result<CompressionCacheEntry, CompressionFailed> {
         match self {
             Self::Disabled => Self::uncached_compression(compressor, original),
         }
@@ -212,7 +211,7 @@ impl CompressionCache {
     fn uncached_compression(
         compressor: &dyn CertCompressor,
         original: &CertificatePayloadTls13<'_>,
-    ) -> Result<Arc<CompressionCacheEntry>, CompressionFailed> {
+    ) -> Result<CompressionCacheEntry, CompressionFailed> {
         let algorithm = compressor.algorithm();
         let encoding = original.get_encoding();
         let uncompressed_len = encoding.len() as u32;
@@ -220,7 +219,7 @@ impl CompressionCache {
 
         // this `CompressionCacheEntry` in fact never makes it into the cache, so
         // `original` is left empty
-        Ok(Arc::new(CompressionCacheEntry {
+        Ok(CompressionCacheEntry {
             algorithm,
             original: Vec::new(),
             compressed: CompressedCertificatePayload {
@@ -228,7 +227,7 @@ impl CompressionCache {
                 uncompressed_len,
                 compressed: PayloadU24(Payload::new(compressed)),
             },
-        }))
+        })
     }
 }
 
@@ -285,9 +284,7 @@ mod tests {
         let original = vec![0u8; plain_len];
 
         for level in [CompressionLevel::Interactive, CompressionLevel::Amortized] {
-            let compressed = comp
-                .compress(original.clone(), level)
-                .unwrap();
+            let compressed = comp.compress(original.clone(), level).unwrap();
             println!(
                 "{:?} compressed trivial {} -> {} using {:?} level",
                 comp.algorithm(),
@@ -296,9 +293,7 @@ mod tests {
                 level
             );
             let mut recovered = vec![0xffu8; plain_len];
-            decomp
-                .decompress(&compressed, &mut recovered)
-                .unwrap();
+            decomp.decompress(&compressed, &mut recovered).unwrap();
             assert_eq!(original, recovered);
         }
     }
@@ -312,22 +307,16 @@ mod tests {
 
         // too big
         let mut recovered = vec![0xffu8; original.len() + 1];
-        decomp
-            .decompress(&compressed, &mut recovered)
-            .unwrap_err();
+        decomp.decompress(&compressed, &mut recovered).unwrap_err();
 
         // too small
         let mut recovered = vec![0xffu8; original.len() - 1];
-        decomp
-            .decompress(&compressed, &mut recovered)
-            .unwrap_err();
+        decomp.decompress(&compressed, &mut recovered).unwrap_err();
     }
 
     fn test_decompress_garbage(decomp: &dyn CertDecompressor) {
         let junk = [0u8; 1024];
         let mut recovered = vec![0u8; 512];
-        decomp
-            .decompress(&junk, &mut recovered)
-            .unwrap_err();
+        decomp.decompress(&junk, &mut recovered).unwrap_err();
     }
 }

@@ -2,8 +2,7 @@ use pki_types::ServerName;
 
 use crate::enums::{CertificateType, SignatureScheme};
 use crate::msgs::persist;
-use crate::sync::Arc;
-use crate::{NamedGroup, client, sign};
+use crate::{client, sign, NamedGroup};
 
 /// An implementer of `ClientSessionStore` which does nothing.
 #[derive(Debug)]
@@ -40,7 +39,7 @@ mod cache {
 
     use crate::lock::Mutex;
     use crate::msgs::persist;
-    use crate::{NamedGroup, limited_cache};
+    use crate::{limited_cache, NamedGroup};
 
     const MAX_TLS13_TICKETS_PER_SERVER: usize = 8;
 
@@ -137,15 +136,15 @@ mod cache {
             server_name: ServerName<'static>,
             value: persist::Tls13ClientSessionValue,
         ) {
-            self.servers
-                .lock()
-                .unwrap()
-                .get_or_insert_default_and_edit(server_name.clone(), |data| {
+            self.servers.lock().unwrap().get_or_insert_default_and_edit(
+                server_name.clone(),
+                |data| {
                     if data.tls13.len() == data.tls13.capacity() {
                         data.tls13.pop_front();
                     }
                     data.tls13.push_back(value);
-                });
+                },
+            );
         }
 
         fn take_tls13_ticket(
@@ -163,8 +162,7 @@ mod cache {
     impl fmt::Debug for ClientSessionMemoryCache {
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             // Note: we omit self.servers as it may contain sensitive data.
-            f.debug_struct("ClientSessionMemoryCache")
-                .finish()
+            f.debug_struct("ClientSessionMemoryCache").finish()
         }
     }
 }
@@ -180,7 +178,7 @@ impl client::ResolvesClientCert for FailResolveClientCert {
         &self,
         _root_hint_subjects: &[&[u8]],
         _sigschemes: &[SignatureScheme],
-    ) -> Option<Arc<sign::CertifiedKey>> {
+    ) -> Option<sign::CertifiedKey> {
         None
     }
 
@@ -194,10 +192,10 @@ impl client::ResolvesClientCert for FailResolveClientCert {
 ///
 /// [RFC 7250]: https://tools.ietf.org/html/rfc7250
 #[derive(Clone, Debug)]
-pub struct AlwaysResolvesClientRawPublicKeys(Arc<sign::CertifiedKey>);
+pub struct AlwaysResolvesClientRawPublicKeys(sign::CertifiedKey);
 impl AlwaysResolvesClientRawPublicKeys {
     /// Create a new `AlwaysResolvesClientRawPublicKeys` instance.
-    pub fn new(certified_key: Arc<sign::CertifiedKey>) -> Self {
+    pub fn new(certified_key: sign::CertifiedKey) -> Self {
         Self(certified_key)
     }
 }
@@ -207,7 +205,7 @@ impl client::ResolvesClientCert for AlwaysResolvesClientRawPublicKeys {
         &self,
         _root_hint_subjects: &[&[u8]],
         _sigschemes: &[SignatureScheme],
-    ) -> Option<Arc<sign::CertifiedKey>> {
+    ) -> Option<sign::CertifiedKey> {
         Some(self.0.clone())
     }
 

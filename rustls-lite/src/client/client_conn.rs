@@ -20,12 +20,11 @@ use crate::msgs::enums::NamedGroup;
 use crate::msgs::handshake::ClientExtensionsInput;
 use crate::msgs::persist;
 use crate::suites::{ExtractedSecrets, SupportedCipherSuite};
-use crate::sync::Arc;
 use crate::time_provider::TimeProvider;
 use crate::unbuffered::{EncryptError, TransmitTlsData};
+use crate::{compress, sign, verify, KeyLog, WantsVerifier};
 #[cfg(doc)]
-use crate::{DistinguishedName, crypto};
-use crate::{KeyLog, WantsVerifier, compress, sign, verify};
+use crate::{crypto, DistinguishedName};
 
 /// A trait for the ability to store client session data, so that sessions
 /// can be resumed in future connections.
@@ -115,7 +114,7 @@ pub trait ResolvesClientCert: fmt::Debug + Send + Sync {
         &self,
         root_hint_subjects: &[&[u8]],
         sigschemes: &[SignatureScheme],
-    ) -> Option<Arc<sign::CertifiedKey>>;
+    ) -> Option<sign::CertifiedKey>;
 
     /// Returns which [`CertificateType`]s this resolver supports.
     ///
@@ -198,7 +197,7 @@ pub struct ClientConfig {
     pub max_fragment_size: Option<usize>,
 
     /// How to decide what client auth certificate/keys to use.
-    pub client_auth_cert_resolver: Arc<dyn ResolvesClientCert>,
+    pub client_auth_cert_resolver: dyn ResolvesClientCert,
 
     /// Whether to send the Server Name Indication (SNI) extension
     /// during the client handshake.
@@ -208,7 +207,7 @@ pub struct ClientConfig {
 
     /// How to output key material for debugging.  The default
     /// does nothing.
-    pub key_log: Arc<dyn KeyLog>,
+    pub key_log: dyn KeyLog,
 
     /// Allows traffic secrets to be extracted after the handshake,
     /// e.g. for kTLS setup.
@@ -235,13 +234,13 @@ pub struct ClientConfig {
     pub require_ems: bool,
 
     /// Provides the current system time
-    pub time_provider: Arc<dyn TimeProvider>,
+    pub time_provider: dyn TimeProvider,
 
     /// Source of randomness and other crypto.
-    pub(super) provider: Arc<CryptoProvider>,
+    pub(super) provider: CryptoProvider,
 
     /// How to verify the server certificate chain.
-    pub(super) verifier: Arc<dyn verify::ServerCertVerifier>,
+    pub(super) verifier: dyn verify::ServerCertVerifier,
 
     /// How to decompress the server's certificate chain.
     ///
@@ -271,7 +270,7 @@ pub struct ClientConfig {
     ///
     /// This is optional: [`compress::CompressionCache::Disabled`] gives
     /// a cache that does no caching.
-    pub cert_compression_cache: Arc<compress::CompressionCache>,
+    pub cert_compression_cache: compress::CompressionCache,
 
     /// How to offer Encrypted Client Hello (ECH). The default is to not offer ECH.
     pub(super) ech_mode: Option<EchMode>,
@@ -288,8 +287,8 @@ impl ClientConfig {
     ///
     /// For more information, see the [`ConfigBuilder`] documentation.
     pub fn builder_with_details(
-        provider: Arc<CryptoProvider>,
-        time_provider: Arc<dyn TimeProvider>,
+        provider: CryptoProvider,
+        time_provider: dyn TimeProvider,
     ) -> ConfigBuilder<Self, WantsVerifier> {
         ConfigBuilder {
             state: WantsVerifier {
@@ -302,7 +301,7 @@ impl ClientConfig {
     }
 
     /// Return the crypto provider used to construct this client configuration.
-    pub fn crypto_provider(&self) -> &Arc<CryptoProvider> {
+    pub fn crypto_provider(&self) -> &CryptoProvider {
         &self.provider
     }
 
@@ -354,7 +353,7 @@ impl ClientConfig {
 pub struct Resumption {
     /// How we store session data or tickets. The default is to use an in-memory
     /// [super::handy::ClientSessionMemoryCache].
-    pub(super) store: Arc<dyn ClientSessionStore>,
+    pub(super) store: dyn ClientSessionStore,
 
     /// What mechanism is used for resuming a TLS 1.2 session.
     pub(super) tls12_resumption: Tls12Resumption,
@@ -364,7 +363,7 @@ impl Resumption {
     /// Use a custom [`ClientSessionStore`] implementation to store sessions.
     ///
     /// By default, enables resuming a TLS 1.2 session with a session id or RFC 5077 ticket.
-    pub fn store(store: Arc<dyn ClientSessionStore>) -> Self {
+    pub fn store(store: dyn ClientSessionStore) -> Self {
         Self {
             store,
             tls12_resumption: Tls12Resumption::SessionIdOrTickets,
@@ -374,7 +373,7 @@ impl Resumption {
     /// Disable all use of session resumption.
     pub fn disabled() -> Self {
         Self {
-            store: Arc::new(NoClientSessionStorage),
+            store: NoClientSessionStorage,
             tls12_resumption: Tls12Resumption::Disabled,
         }
     }
@@ -418,9 +417,8 @@ pub enum Tls12Resumption {
 
 /// Container for unsafe APIs
 pub(super) mod danger {
-    use super::ClientConfig;
     use super::verify::ServerCertVerifier;
-    use crate::sync::Arc;
+    use super::ClientConfig;
 
     /// Accessor for dangerous configuration options.
     #[derive(Debug)]
@@ -431,7 +429,7 @@ pub(super) mod danger {
 
     impl DangerousClientConfig<'_> {
         /// Overrides the default `ServerCertVerifier` with something else.
-        pub fn set_certificate_verifier(&mut self, verifier: Arc<dyn ServerCertVerifier>) {
+        pub fn set_certificate_verifier(&mut self, verifier: dyn ServerCertVerifier) {
             self.cfg.verifier = verifier;
         }
     }
@@ -509,7 +507,7 @@ impl EarlyData {
 
 impl ConnectionCore<ClientConnectionData> {
     pub(crate) fn for_client(
-        config: Arc<ClientConfig>,
+        config: ClientConfig,
         name: ServerName<'static>,
         extra_exts: ClientExtensionsInput<'static>,
         proto: Protocol,
@@ -543,7 +541,7 @@ pub struct UnbufferedClientConnection {
 impl UnbufferedClientConnection {
     /// Make a new ClientConnection. `config` controls how we behave in the TLS protocol, `name` is
     /// the name of the server we want to talk to.
-    pub fn new(config: Arc<ClientConfig>, name: ServerName<'static>) -> Result<Self, Error> {
+    pub fn new(config: ClientConfig, name: ServerName<'static>) -> Result<Self, Error> {
         Self::new_with_extensions(
             config.clone(),
             name,
@@ -553,7 +551,7 @@ impl UnbufferedClientConnection {
 
     /// Make a new UnbufferedClientConnection with custom ALPN protocols.
     pub fn new_with_alpn(
-        config: Arc<ClientConfig>,
+        config: ClientConfig,
         name: ServerName<'static>,
         alpn_protocols: Vec<Vec<u8>>,
     ) -> Result<Self, Error> {
@@ -565,7 +563,7 @@ impl UnbufferedClientConnection {
     }
 
     fn new_with_extensions(
-        config: Arc<ClientConfig>,
+        config: ClientConfig,
         name: ServerName<'static>,
         extensions: ClientExtensionsInput<'static>,
     ) -> Result<Self, Error> {
@@ -599,9 +597,7 @@ impl UnbufferedClientConnection {
     pub fn dangerous_into_kernel_connection(
         self,
     ) -> Result<(ExtractedSecrets, KernelConnection<ClientConnectionData>), Error> {
-        self.inner
-            .core
-            .dangerous_into_kernel_connection()
+        self.inner.core.dangerous_into_kernel_connection()
     }
 
     /// Returns the number of TLS1.3 tickets that have been received.
@@ -630,13 +626,7 @@ impl TransmitTlsData<'_, ClientConnectionData> {
     ///
     /// IF allowed by the protocol
     pub fn may_encrypt_early_data(&mut self) -> Option<MayEncryptEarlyData<'_>> {
-        if self
-            .conn
-            .core
-            .data
-            .early_data
-            .is_enabled()
-        {
+        if self.conn.core.data.early_data.is_enabled() {
             Some(MayEncryptEarlyData { conn: self.conn })
         } else {
             None

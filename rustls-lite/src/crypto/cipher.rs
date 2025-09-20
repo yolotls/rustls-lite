@@ -233,12 +233,9 @@ impl Nonce {
             seq_bytes[0..4].copy_from_slice(&path_id.to_be_bytes());
         }
 
-        seq_bytes
-            .iter_mut()
-            .zip(iv.0.iter())
-            .for_each(|(s, iv)| {
-                *s ^= *iv;
-            });
+        seq_bytes.iter_mut().zip(iv.0.iter()).for_each(|(s, iv)| {
+            *s ^= *iv;
+        });
 
         Self(seq_bytes)
     }

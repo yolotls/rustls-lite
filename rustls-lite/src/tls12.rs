@@ -15,7 +15,7 @@ use crate::msgs::codec::{Codec, Reader};
 use crate::msgs::handshake::{KeyExchangeAlgorithm, KxDecode};
 use crate::suites::{CipherSuiteCommon, PartiallyExtractedSecrets, SupportedCipherSuite};
 use crate::version::Tls12Version;
-use crate::{ApiMisuse, SignatureAlgorithm, crypto};
+use crate::{crypto, ApiMisuse, SignatureAlgorithm};
 
 /// A TLS 1.2 cipher suite supported by rustls.
 #[allow(clippy::exhaustive_structs)]
@@ -94,9 +94,7 @@ impl Tls12CipherSuite {
     /// Return true if this suite is usable for a key only offering `sig_alg`
     /// signatures.
     pub(crate) fn usable_for_signature_algorithm(&self, sig_alg: SignatureAlgorithm) -> bool {
-        self.sign
-            .iter()
-            .any(|scheme| scheme.algorithm() == sig_alg)
+        self.sign.iter().any(|scheme| scheme.algorithm() == sig_alg)
     }
 
     /// Say if the given `KeyExchangeAlgorithm` is supported by this cipher suite.
@@ -167,9 +165,7 @@ impl ConnectionSecrets {
         )?;
         let master_secret = Zeroizing::new(master_secret);
 
-        let master_secret_prf = suite
-            .prf_provider
-            .new_secret(&master_secret);
+        let master_secret_prf = suite.prf_provider.new_secret(&master_secret);
 
         Ok(Self {
             randoms,
@@ -188,9 +184,7 @@ impl ConnectionSecrets {
             randoms,
             suite,
             master_secret: Zeroizing::new(*master_secret),
-            master_secret_prf: suite
-                .prf_provider
-                .new_secret(master_secret),
+            master_secret_prf: suite.prf_provider.new_secret(master_secret),
         }
     }
 
@@ -320,13 +314,8 @@ pub(crate) struct Tls12Exporter {
 
 impl Exporter for Tls12Exporter {
     fn derive(&self, label: &[u8], context: Option<&[u8]>, output: &mut [u8]) -> Result<(), Error> {
-        let mut randoms = Vec::with_capacity(
-            32 + 32
-                + context
-                    .as_ref()
-                    .map(|c| 2 + c.len())
-                    .unwrap_or_default(),
-        );
+        let mut randoms =
+            Vec::with_capacity(32 + 32 + context.as_ref().map(|c| 2 + c.len()).unwrap_or_default());
         randoms.extend_from_slice(&self.randoms.client);
         randoms.extend_from_slice(&self.randoms.server);
         if let Some(context) = context {
@@ -337,8 +326,7 @@ impl Exporter for Tls12Exporter {
             randoms.extend_from_slice(context);
         }
 
-        self.master_secret_prf
-            .prf(output, label, &randoms);
+        self.master_secret_prf.prf(output, label, &randoms);
         Ok(())
     }
 }

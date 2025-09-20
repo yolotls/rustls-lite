@@ -8,16 +8,15 @@ use zeroize::Zeroize;
 use crate::msgs::ffdhe_groups::FfdheGroup;
 use crate::msgs::handshake::ALL_KEY_EXCHANGE_ALGORITHMS;
 use crate::sign::SigningKey;
-use crate::sync::Arc;
 pub use crate::webpki::{
-    WebPkiSupportedAlgorithms, verify_tls12_signature, verify_tls13_signature,
+    verify_tls12_signature, verify_tls13_signature, WebPkiSupportedAlgorithms,
 };
+#[cfg(doc)]
+use crate::{client, crypto, server, sign, ClientConfig, ConfigBuilder, ServerConfig};
 use crate::{
     ApiMisuse, Error, NamedGroup, ProtocolVersion, SupportedCipherSuite, SupportedProtocolVersion,
     Tls12CipherSuite, Tls13CipherSuite,
 };
-#[cfg(doc)]
-use crate::{ClientConfig, ConfigBuilder, ServerConfig, client, crypto, server, sign};
 
 /// TLS message encryption/decryption interfaces.
 pub mod cipher;
@@ -113,14 +112,14 @@ impl CryptoProvider {
     /// Call this early in your process to configure which provider is used for
     /// the provider.  The configuration should happen before any use of
     /// [`ClientConfig::builder()`] or [`ServerConfig::builder()`].
-    pub fn install_default(self) -> Result<(), Arc<Self>> {
+    pub fn install_default(self) -> Result<(), Self> {
         static_default::install_default(self)
     }
 
     /// Returns the default `CryptoProvider` for this process.
     ///
     /// This will be `None` if no default has been set yet.
-    pub fn get_default() -> Option<&'static Arc<Self>> {
+    pub fn get_default() -> Option<&'static Self> {
         static_default::get_default()
     }
 
@@ -129,7 +128,7 @@ impl CryptoProvider {
     /// - gets the pre-installed default, or
     /// - installs one `from_crate_features()`, or else
     /// - panics about the need to call [`CryptoProvider::install_default()`]
-    pub(crate) fn get_default_or_install_from_crate_features() -> &'static Arc<Self> {
+    pub(crate) fn get_default_or_install_from_crate_features() -> &'static Self {
         if let Some(provider) = Self::get_default() {
             return provider;
         }
@@ -279,10 +278,7 @@ pub trait KeyProvider: Send + Sync + Debug {
     /// function directly defines the key types and formats supported in those APIs.
     ///
     /// Return an error if the key type encoding is not supported, or if the key fails validation.
-    fn load_private_key(
-        &self,
-        key_der: PrivateKeyDer<'static>,
-    ) -> Result<Arc<dyn SigningKey>, Error>;
+    fn load_private_key(&self, key_der: PrivateKeyDer<'static>) -> Result<dyn SigningKey, Error>;
 }
 
 /// A supported key exchange group.
@@ -573,21 +569,18 @@ mod static_default {
     use once_cell::race::OnceBox;
 
     use super::CryptoProvider;
-    use crate::sync::Arc;
 
-    pub(crate) fn install_default(
-        default_provider: CryptoProvider,
-    ) -> Result<(), Arc<CryptoProvider>> {
+    pub(crate) fn install_default(default_provider: CryptoProvider) -> Result<(), CryptoProvider> {
         PROCESS_DEFAULT_PROVIDER
-            .set(Box::new(Arc::new(default_provider)))
+            .set(Box::new(default_provider))
             .map_err(|e| *e)
     }
 
-    pub(crate) fn get_default() -> Option<&'static Arc<CryptoProvider>> {
+    pub(crate) fn get_default() -> Option<&'static CryptoProvider> {
         PROCESS_DEFAULT_PROVIDER.get()
     }
 
-    static PROCESS_DEFAULT_PROVIDER: OnceBox<Arc<CryptoProvider>> = OnceBox::new();
+    static PROCESS_DEFAULT_PROVIDER: OnceBox<CryptoProvider> = OnceBox::new();
 }
 
 #[cfg(test)]

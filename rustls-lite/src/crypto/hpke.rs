@@ -4,9 +4,9 @@ use core::fmt::Debug;
 
 use zeroize::Zeroize;
 
-use crate::Error;
 pub use crate::msgs::enums::{HpkeAead, HpkeKdf, HpkeKem};
 pub use crate::msgs::handshake::HpkeSymmetricCipherSuite;
+use crate::Error;
 
 /// An HPKE suite, specifying a key encapsulation mechanism and a symmetric cipher suite.
 #[allow(clippy::exhaustive_structs)]

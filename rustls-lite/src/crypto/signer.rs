@@ -9,8 +9,7 @@ use crate::client::ResolvesClientCert;
 use crate::enums::{SignatureAlgorithm, SignatureScheme};
 use crate::error::{Error, InconsistentKeys};
 use crate::server::{ClientHello, ParsedCertificate, ResolvesServerCert};
-use crate::sync::Arc;
-use crate::{ApiMisuse, x509};
+use crate::{x509, ApiMisuse};
 
 /// An abstract signing key.
 ///
@@ -18,7 +17,7 @@ use crate::{ApiMisuse, x509};
 /// for authentication.  This includes server and client authentication.
 ///
 /// Objects of this type are always used within Rustls as
-/// `Arc<dyn SigningKey>`. There are no concrete public structs in Rustls
+/// `dyn SigningKey`. There are no concrete public structs in Rustls
 /// that implement this trait.
 ///
 /// There are two main ways to get a signing key:
@@ -93,16 +92,16 @@ pub trait Signer: Debug + Send + Sync {
 ///
 /// [`ConfigBuilder::with_cert_resolver()`]: crate::ConfigBuilder::with_cert_resolver
 #[derive(Debug)]
-pub struct SingleCertAndKey(Arc<CertifiedKey>);
+pub struct SingleCertAndKey(CertifiedKey);
 
 impl From<CertifiedKey> for SingleCertAndKey {
     fn from(certified_key: CertifiedKey) -> Self {
-        Self(Arc::new(certified_key))
+        Self(certified_key)
     }
 }
 
-impl From<Arc<CertifiedKey>> for SingleCertAndKey {
-    fn from(certified_key: Arc<CertifiedKey>) -> Self {
+impl From<CertifiedKey> for SingleCertAndKey {
+    fn from(certified_key: CertifiedKey) -> Self {
         Self(certified_key)
     }
 }
@@ -112,7 +111,7 @@ impl ResolvesClientCert for SingleCertAndKey {
         &self,
         _root_hint_subjects: &[&[u8]],
         _sigschemes: &[SignatureScheme],
-    ) -> Option<Arc<CertifiedKey>> {
+    ) -> Option<CertifiedKey> {
         Some(self.0.clone())
     }
 
@@ -122,7 +121,7 @@ impl ResolvesClientCert for SingleCertAndKey {
 }
 
 impl ResolvesServerCert for SingleCertAndKey {
-    fn resolve(&self, _client_hello: &ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+    fn resolve(&self, _client_hello: &ClientHello<'_>) -> Option<CertifiedKey> {
         Some(self.0.clone())
     }
 }
@@ -142,7 +141,7 @@ pub struct CertifiedKey {
     pub cert_chain: Vec<CertificateDer<'static>>,
 
     /// The certified key.
-    pub key: Arc<dyn SigningKey>,
+    pub key: dyn SigningKey,
 
     /// An optional OCSP response from the certificate issuer,
     /// attesting to its continued validity.
@@ -162,12 +161,7 @@ impl CertifiedKey {
         key: PrivateKeyDer<'static>,
         provider: &CryptoProvider,
     ) -> Result<Self, Error> {
-        Self::new(
-            cert_chain,
-            provider
-                .key_provider
-                .load_private_key(key)?,
-        )
+        Self::new(cert_chain, provider.key_provider.load_private_key(key)?)
     }
 
     /// Make a new CertifiedKey, with the given chain and key.
@@ -182,12 +176,10 @@ impl CertifiedKey {
     /// that can provide a public key, including those provided by rustls itself.
     pub fn new(
         cert_chain: Vec<CertificateDer<'static>>,
-        key: Arc<dyn SigningKey>,
+        key: dyn SigningKey,
     ) -> Result<Self, Error> {
         let parsed = ParsedCertificate::try_from(
-            cert_chain
-                .first()
-                .ok_or(ApiMisuse::EmptyCertificateChain)?,
+            cert_chain.first().ok_or(ApiMisuse::EmptyCertificateChain)?,
         )?;
 
         match (key.public_key(), parsed.subject_public_key_info()) {
@@ -210,10 +202,7 @@ impl CertifiedKey {
     ///
     /// This avoids parsing the end-entity certificate, which is useful when using client
     /// certificates that are not fully standards compliant, but known to usable by the peer.
-    pub fn new_unchecked(
-        cert_chain: Vec<CertificateDer<'static>>,
-        key: Arc<dyn SigningKey>,
-    ) -> Self {
+    pub fn new_unchecked(cert_chain: Vec<CertificateDer<'static>>, key: dyn SigningKey) -> Self {
         Self {
             cert_chain,
             key,

@@ -4,7 +4,6 @@ use core::marker::PhantomData;
 
 use crate::client::EchMode;
 use crate::crypto::CryptoProvider;
-use crate::sync::Arc;
 use crate::time_provider::TimeProvider;
 #[cfg(doc)]
 use crate::{ClientConfig, ServerConfig};
@@ -143,14 +142,14 @@ use crate::{ClientConfig, ServerConfig};
 #[derive(Clone)]
 pub struct ConfigBuilder<Side: ConfigSide, State> {
     pub(crate) state: State,
-    pub(crate) provider: Arc<CryptoProvider>,
-    pub(crate) time_provider: Arc<dyn TimeProvider>,
+    pub(crate) provider: CryptoProvider,
+    pub(crate) time_provider: dyn TimeProvider,
     pub(crate) side: PhantomData<Side>,
 }
 
 impl<Side: ConfigSide, State> ConfigBuilder<Side, State> {
     /// Return the crypto provider used to construct this builder.
-    pub fn crypto_provider(&self) -> &Arc<CryptoProvider> {
+    pub fn crypto_provider(&self) -> &CryptoProvider {
         &self.provider
     }
 }
@@ -158,9 +157,7 @@ impl<Side: ConfigSide, State> ConfigBuilder<Side, State> {
 impl<Side: ConfigSide, State: fmt::Debug> fmt::Debug for ConfigBuilder<Side, State> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let side_name = core::any::type_name::<Side>();
-        let (ty, _) = side_name
-            .split_once('<')
-            .unwrap_or((side_name, ""));
+        let (ty, _) = side_name.split_once('<').unwrap_or((side_name, ""));
         let (_, name) = ty.rsplit_once("::").unwrap_or(("", ty));
 
         f.debug_struct(&format!("ConfigBuilder<{name}, _>",))

@@ -3,7 +3,6 @@ use core::fmt::Debug;
 
 use crate::enums::CertificateType;
 use crate::server::ClientHello;
-use crate::sync::Arc;
 use crate::{server, sign};
 
 /// Something which never stores sessions.
@@ -31,8 +30,7 @@ mod cache {
     use alloc::vec::Vec;
     use core::fmt::{Debug, Formatter};
 
-    use crate::lock::Mutex;
-    use crate::sync::Arc;
+    use crate::lock::Mutex; // TODO: get rid of in favor of !Send + !Sync
     use crate::{limited_cache, server};
 
     /// An implementer of `StoresServerSessions` that stores everything
@@ -46,28 +44,21 @@ mod cache {
         /// Make a new ServerSessionMemoryCache.  `size` is the maximum
         /// number of stored sessions, and may be rounded-up for
         /// efficiency.
-        pub fn new<M: crate::lock::MakeMutex>(size: usize) -> Arc<Self> {
-            Arc::new(Self {
+        pub fn new<M: crate::lock::MakeMutex>(size: usize) -> Self {
+            Self {
                 cache: Mutex::new::<M>(limited_cache::LimitedCache::new(size)),
-            })
+            }
         }
     }
 
     impl server::StoresServerSessions for ServerSessionMemoryCache {
         fn put(&self, key: Vec<u8>, value: Vec<u8>) -> bool {
-            self.cache
-                .lock()
-                .unwrap()
-                .insert(key, value);
+            self.cache.lock().unwrap().insert(key, value);
             true
         }
 
         fn get(&self, key: &[u8]) -> Option<Vec<u8>> {
-            self.cache
-                .lock()
-                .unwrap()
-                .get(key)
-                .cloned()
+            self.cache.lock().unwrap().get(key).cloned()
         }
 
         fn take(&self, key: &[u8]) -> Option<Vec<u8>> {
@@ -81,8 +72,7 @@ mod cache {
 
     impl Debug for ServerSessionMemoryCache {
         fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-            f.debug_struct("ServerSessionMemoryCache")
-                .finish()
+            f.debug_struct("ServerSessionMemoryCache").finish()
         }
     }
 
@@ -162,17 +152,17 @@ impl server::ProducesTickets for NeverProducesTickets {
 ///
 /// [RFC 7250]: https://tools.ietf.org/html/rfc7250
 #[derive(Clone, Debug)]
-pub struct AlwaysResolvesServerRawPublicKeys(Arc<sign::CertifiedKey>);
+pub struct AlwaysResolvesServerRawPublicKeys(sign::CertifiedKey);
 
 impl AlwaysResolvesServerRawPublicKeys {
     /// Create a new `AlwaysResolvesServerRawPublicKeys` instance.
-    pub fn new(certified_key: Arc<sign::CertifiedKey>) -> Self {
+    pub fn new(certified_key: sign::CertifiedKey) -> Self {
         Self(certified_key)
     }
 }
 
 impl server::ResolvesServerCert for AlwaysResolvesServerRawPublicKeys {
-    fn resolve(&self, _client_hello: &ClientHello<'_>) -> Option<Arc<sign::CertifiedKey>> {
+    fn resolve(&self, _client_hello: &ClientHello<'_>) -> Option<sign::CertifiedKey> {
         Some(self.0.clone())
     }
 
@@ -190,15 +180,14 @@ mod sni_resolver {
     use crate::error::Error;
     use crate::hash_map::HashMap;
     use crate::server::ClientHello;
-    use crate::sync::Arc;
-    use crate::webpki::{ParsedCertificate, verify_server_name};
+    use crate::webpki::{verify_server_name, ParsedCertificate};
     use crate::{server, sign};
 
     /// Something that resolves do different cert chains/keys based
     /// on client-supplied server name (via SNI).
     #[derive(Debug)]
     pub struct ResolvesServerCertUsingSni {
-        by_name: HashMap<DnsName<'static>, Arc<sign::CertifiedKey>>,
+        by_name: HashMap<DnsName<'static>, sign::CertifiedKey>,
     }
 
     impl ResolvesServerCertUsingSni {
@@ -232,13 +221,13 @@ mod sni_resolver {
                 unreachable!()
             };
 
-            self.by_name.insert(name, Arc::new(ck));
+            self.by_name.insert(name, ck);
             Ok(())
         }
     }
 
     impl server::ResolvesServerCert for ResolvesServerCertUsingSni {
-        fn resolve(&self, client_hello: &ClientHello<'_>) -> Option<Arc<sign::CertifiedKey>> {
+        fn resolve(&self, client_hello: &ClientHello<'_>) -> Option<sign::CertifiedKey> {
             if let Some(name) = client_hello.server_name() {
                 self.by_name.get(name).cloned()
             } else {
@@ -258,42 +247,36 @@ mod sni_resolver {
         #[test]
         fn test_resolvesservercertusingsni_requires_sni() {
             let rscsni = ResolvesServerCertUsingSni::new();
-            assert!(
-                rscsni
-                    .resolve(&ClientHello {
-                        server_name: None,
-                        signature_schemes: &[],
-                        alpn: None,
-                        server_cert_types: None,
-                        client_cert_types: None,
-                        cipher_suites: &[],
-                        certificate_authorities: None,
-                        named_groups: None,
-                    })
-                    .is_none()
-            );
+            assert!(rscsni
+                .resolve(&ClientHello {
+                    server_name: None,
+                    signature_schemes: &[],
+                    alpn: None,
+                    server_cert_types: None,
+                    client_cert_types: None,
+                    cipher_suites: &[],
+                    certificate_authorities: None,
+                    named_groups: None,
+                })
+                .is_none());
         }
 
         #[test]
         fn test_resolvesservercertusingsni_handles_unknown_name() {
             let rscsni = ResolvesServerCertUsingSni::new();
-            let name = DnsName::try_from("hello.com")
-                .unwrap()
-                .to_owned();
-            assert!(
-                rscsni
-                    .resolve(&ClientHello {
-                        server_name: Some(Cow::Borrowed(&name)),
-                        signature_schemes: &[],
-                        alpn: None,
-                        server_cert_types: None,
-                        client_cert_types: None,
-                        cipher_suites: &[],
-                        certificate_authorities: None,
-                        named_groups: None,
-                    })
-                    .is_none()
-            );
+            let name = DnsName::try_from("hello.com").unwrap().to_owned();
+            assert!(rscsni
+                .resolve(&ClientHello {
+                    server_name: Some(Cow::Borrowed(&name)),
+                    signature_schemes: &[],
+                    alpn: None,
+                    server_cert_types: None,
+                    client_cert_types: None,
+                    cipher_suites: &[],
+                    certificate_authorities: None,
+                    named_groups: None,
+                })
+                .is_none());
         }
     }
 }

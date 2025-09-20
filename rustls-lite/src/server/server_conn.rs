@@ -22,11 +22,10 @@ use crate::msgs::base::Payload;
 use crate::msgs::handshake::{ProtocolName, ServerExtensionsInput, ServerNamePayload};
 use crate::server::hs::ClientHelloInput;
 use crate::suites::ExtractedSecrets;
-use crate::sync::Arc;
 use crate::time_provider::TimeProvider;
 use crate::vecbuf::ChunkVecBuffer;
 use crate::{
-    DistinguishedName, KeyLog, NamedGroup, PeerMisbehaved, WantsVerifier, compress, sign, verify,
+    compress, sign, verify, DistinguishedName, KeyLog, NamedGroup, PeerMisbehaved, WantsVerifier,
 };
 
 /// A trait for the ability to store server session data.
@@ -118,7 +117,7 @@ pub trait ResolvesServerCert: Debug + Send + Sync {
     /// ClientHello information.
     ///
     /// Return `None` to abort the handshake.
-    fn resolve(&self, client_hello: &ClientHello<'_>) -> Option<Arc<sign::CertifiedKey>>;
+    fn resolve(&self, client_hello: &ClientHello<'_>) -> Option<sign::CertifiedKey>;
 
     /// Returns which [`CertificateType`]s this resolver supports.
     ///
@@ -157,27 +156,15 @@ impl<'a> ClientHello<'a> {
             server_name: sni.map(Cow::Borrowed),
             signature_schemes: &input.sig_schemes,
             alpn: input.client_hello.protocols.as_ref(),
-            client_cert_types: input
-                .client_hello
-                .client_certificate_types
-                .as_deref(),
-            server_cert_types: input
-                .client_hello
-                .server_certificate_types
-                .as_deref(),
+            client_cert_types: input.client_hello.client_certificate_types.as_deref(),
+            server_cert_types: input.client_hello.server_certificate_types.as_deref(),
             cipher_suites: &input.client_hello.cipher_suites,
             // We adhere to the TLS 1.2 RFC by not exposing this to the cert resolver if TLS version is 1.2
             certificate_authorities: match version {
                 ProtocolVersion::TLSv1_2 => None,
-                _ => input
-                    .client_hello
-                    .certificate_authority_names
-                    .as_deref(),
+                _ => input.client_hello.certificate_authority_names.as_deref(),
             },
-            named_groups: input
-                .client_hello
-                .named_groups
-                .as_deref(),
+            named_groups: input.client_hello.named_groups.as_deref(),
         }
     }
 
@@ -213,11 +200,8 @@ impl<'a> ClientHello<'a> {
     /// The server can specify supported ALPN protocols by setting [`ServerConfig::alpn_protocols`].
     /// During the handshake, the server will select the first protocol configured that the client supports.
     pub fn alpn(&self) -> Option<impl Iterator<Item = &'a [u8]>> {
-        self.alpn.map(|protocols| {
-            protocols
-                .iter()
-                .map(|proto| proto.as_ref())
-        })
+        self.alpn
+            .map(|protocols| protocols.iter().map(|proto| proto.as_ref()))
     }
 
     /// Get cipher suites.
@@ -324,7 +308,7 @@ impl<'a> ClientHello<'a> {
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
     /// Source of randomness and other crypto.
-    pub(super) provider: Arc<CryptoProvider>,
+    pub(super) provider: CryptoProvider,
 
     /// Ignore the client's ciphersuite order. Instead,
     /// choose the top ciphersuite in the server list
@@ -348,29 +332,29 @@ pub struct ServerConfig {
     ///
     /// See [ServerConfig#sharing-resumption-storage-between-serverconfigs]
     /// for a warning related to this field.
-    pub session_storage: Arc<dyn StoresServerSessions>,
+    pub session_storage: dyn StoresServerSessions,
 
     /// How to produce tickets.
     ///
     /// See [ServerConfig#sharing-resumption-storage-between-serverconfigs]
     /// for a warning related to this field.
-    pub ticketer: Arc<dyn ProducesTickets>,
+    pub ticketer: dyn ProducesTickets,
 
     /// How to choose a server cert and key. This is usually set by
     /// [ConfigBuilder::with_single_cert] or [ConfigBuilder::with_cert_resolver].
     /// For async applications, see also [Acceptor].
-    pub cert_resolver: Arc<dyn ResolvesServerCert>,
+    pub cert_resolver: dyn ResolvesServerCert,
 
     /// Protocol names we support, most preferred first.
     /// If empty we don't do ALPN at all.
     pub alpn_protocols: Vec<Vec<u8>>,
 
     /// How to verify client certificates.
-    pub(super) verifier: Arc<dyn verify::ClientCertVerifier>,
+    pub(super) verifier: dyn verify::ClientCertVerifier,
 
     /// How to output key material for debugging.  The default
     /// does nothing.
-    pub key_log: Arc<dyn KeyLog>,
+    pub key_log: dyn KeyLog,
 
     /// Allows traffic secrets to be extracted after the handshake,
     /// e.g. for kTLS setup.
@@ -428,7 +412,7 @@ pub struct ServerConfig {
     pub require_ems: bool,
 
     /// Provides the current system time
-    pub time_provider: Arc<dyn TimeProvider>,
+    pub time_provider: dyn TimeProvider,
 
     /// How to compress the server's certificate chain.
     ///
@@ -446,7 +430,7 @@ pub struct ServerConfig {
     ///
     /// This is optional: [`compress::CompressionCache::Disabled`] gives
     /// a cache that does no caching.
-    pub cert_compression_cache: Arc<compress::CompressionCache>,
+    pub cert_compression_cache: compress::CompressionCache,
 
     /// How to decompress the clients's certificate chain.
     ///
@@ -482,8 +466,8 @@ impl ServerConfig {
     ///
     /// For more information, see the [`ConfigBuilder`] documentation.
     pub fn builder_with_details(
-        provider: Arc<CryptoProvider>,
-        time_provider: Arc<dyn TimeProvider>,
+        provider: CryptoProvider,
+        time_provider: dyn TimeProvider,
     ) -> ConfigBuilder<Self, WantsVerifier> {
         ConfigBuilder {
             state: WantsVerifier {
@@ -496,7 +480,7 @@ impl ServerConfig {
     }
 
     /// Return the crypto provider used to construct this client configuration.
-    pub fn crypto_provider(&self) -> &Arc<CryptoProvider> {
+    pub fn crypto_provider(&self) -> &CryptoProvider {
         &self.provider
     }
 
@@ -573,7 +557,7 @@ pub struct UnbufferedServerConnection {
 
 impl UnbufferedServerConnection {
     /// Make a new ServerConnection. `config` controls how we behave in the TLS protocol.
-    pub fn new(config: Arc<ServerConfig>) -> Result<Self, Error> {
+    pub fn new(config: ServerConfig) -> Result<Self, Error> {
         Ok(Self {
             inner: UnbufferedConnectionCommon::from(ConnectionCore::for_server(
                 config,
@@ -602,9 +586,7 @@ impl UnbufferedServerConnection {
     pub fn dangerous_into_kernel_connection(
         self,
     ) -> Result<(ExtractedSecrets, KernelConnection<ServerConnectionData>), Error> {
-        self.inner
-            .core
-            .dangerous_into_kernel_connection()
+        self.inner.core.dangerous_into_kernel_connection()
     }
 }
 
@@ -710,7 +692,7 @@ impl Debug for EarlyDataState {
 
 impl ConnectionCore<ServerConnectionData> {
     pub(crate) fn for_server(
-        config: Arc<ServerConfig>,
+        config: ServerConfig,
         extra_exts: ServerExtensionsInput<'static>,
     ) -> Result<Self, Error> {
         let mut common = CommonState::new(Side::Server);

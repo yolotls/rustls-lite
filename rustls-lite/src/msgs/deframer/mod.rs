@@ -3,7 +3,7 @@ use core::mem;
 use crate::error::{Error, InvalidMessage};
 use crate::msgs::codec::Reader;
 use crate::msgs::message::{
-    HEADER_SIZE, InboundOpaqueMessage, MessageError, read_opaque_message_header,
+    read_opaque_message_header, InboundOpaqueMessage, MessageError, HEADER_SIZE,
 };
 
 pub(crate) mod buffers;

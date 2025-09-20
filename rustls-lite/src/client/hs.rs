@@ -14,7 +14,7 @@ use crate::check::inappropriate_handshake_message;
 use crate::client::client_conn::ClientConnectionData;
 use crate::client::common::ClientHelloDetails;
 use crate::client::ech::EchState;
-use crate::client::{ClientConfig, EchMode, EchStatus, tls13};
+use crate::client::{tls13, ClientConfig, EchMode, EchStatus};
 use crate::common_state::{CommonState, HandshakeKind, KxState, State};
 use crate::crypto::{ActiveKeyExchange, KeyExchangeAlgorithm};
 use crate::enums::{
@@ -36,7 +36,6 @@ use crate::msgs::message::{Message, MessagePayload};
 use crate::msgs::persist;
 use crate::sealed::Sealed;
 use crate::suites::SupportedCipherSuite;
-use crate::sync::Arc;
 use crate::tls13::key_schedule::KeyScheduleEarly;
 use crate::verify::ServerCertVerifier;
 
@@ -144,10 +143,7 @@ impl State<ClientConnectionData> for ExpectServerHello {
             process_alpn_protocol(
                 cx.common,
                 &self.input.hello.alpn_protocols,
-                server_hello
-                    .selected_protocol
-                    .as_ref()
-                    .map(|s| s.as_ref()),
+                server_hello.selected_protocol.as_ref().map(|s| s.as_ref()),
             )?;
         }
 
@@ -368,10 +364,7 @@ impl ExpectServerHelloOrHelloRetryRequest {
         };
 
         // This is the draft19 change where the transcript became a tree
-        let transcript = self
-            .next
-            .transcript_buffer
-            .start_hash(cs.hash_provider());
+        let transcript = self.next.transcript_buffer.start_hash(cs.hash_provider());
         let mut transcript_buffer = transcript.into_hrr_buffer();
         transcript_buffer.add_message(&m);
 
@@ -427,9 +420,7 @@ impl State<ClientConnectionData> for ExpectServerHelloOrHelloRetryRequest {
             MessagePayload::Handshake {
                 parsed: HandshakeMessagePayload(HandshakePayload::ServerHello(..)),
                 ..
-            } => self
-                .into_expect_server_hello()
-                .handle(cx, m),
+            } => self.into_expect_server_hello().handle(cx, m),
             MessagePayload::Handshake {
                 parsed: HandshakeMessagePayload(HandshakePayload::HelloRetryRequest(..)),
                 ..
@@ -448,7 +439,7 @@ impl State<ClientConnectionData> for ExpectServerHelloOrHelloRetryRequest {
 }
 
 pub(crate) struct ClientHelloInput {
-    pub(super) config: Arc<ClientConfig>,
+    pub(super) config: ClientConfig,
     pub(super) resuming: Option<persist::Retrieved<ClientSessionValue>>,
     pub(super) random: Random,
     pub(super) sent_tls13_fake_ccs: bool,
@@ -463,7 +454,7 @@ impl ClientHelloInput {
         server_name: ServerName<'static>,
         extra_exts: &ClientExtensionsInput<'_>,
         cx: &mut ClientContext<'_>,
-        config: Arc<ClientConfig>,
+        config: ClientConfig,
     ) -> Result<Self, Error> {
         let mut resuming = ClientSessionValue::retrieve(&server_name, &config, cx);
         let session_id = match &mut resuming {
@@ -498,10 +489,7 @@ impl ClientHelloInput {
         };
 
         let hello = ClientHelloDetails::new(
-            extra_exts
-                .protocols
-                .clone()
-                .unwrap_or_default(),
+            extra_exts.protocols.clone().unwrap_or_default(),
             crate::rand::random_u16(config.provider.secure_random)?,
         );
 
@@ -523,11 +511,7 @@ impl ClientHelloInput {
         cx: &mut ClientContext<'_>,
     ) -> NextStateOrError<'static> {
         let mut transcript_buffer = HandshakeHashBuffer::new();
-        if self
-            .config
-            .client_auth_cert_resolver
-            .has_certs()
-        {
+        if self.config.client_auth_cert_resolver.has_certs() {
             transcript_buffer.set_client_auth_enabled();
         }
 
@@ -605,11 +589,7 @@ fn emit_client_hello_for_retry(
                 .collect(),
         ),
         supported_versions: Some(supported_versions),
-        signature_schemes: Some(
-            config
-                .verifier
-                .supported_verify_schemes(),
-        ),
+        signature_schemes: Some(config.verifier.supported_verify_schemes()),
         extended_master_secret_request: Some(()),
         certificate_status_request: match config.verifier.request_ocsp_response() {
             true => Some(CertificateStatusRequest::build_ocsp()),
@@ -670,13 +650,11 @@ fn emit_client_hello_for_retry(
             // algorithm is also supported separately by our provider for this version
             // (`find_kx_group` looks that up).
             if let Some((component_group, component_share)) =
-                key_share
-                    .hybrid_component()
-                    .filter(|(group, _)| {
-                        config
-                            .find_kx_group(*group, ProtocolVersion::TLSv1_3)
-                            .is_some()
-                    })
+                key_share.hybrid_component().filter(|(group, _)| {
+                    config
+                        .find_kx_group(*group, ProtocolVersion::TLSv1_3)
+                        .is_some()
+                })
             {
                 shares.push(KeyShareEntry::new(component_group, component_share));
             }
@@ -723,9 +701,7 @@ fn emit_client_hello_for_retry(
         }
     }
 
-    let server_certificate_types = config
-        .verifier
-        .supported_certificate_types();
+    let server_certificate_types = config.verifier.supported_certificate_types();
     match server_certificate_types {
         [] => return Err(ApiMisuse::NoSupportedCertificateTypes.into()),
         [CertificateType::X509] => {}
@@ -773,17 +749,14 @@ fn emit_client_hello_for_retry(
         extensions: exts,
     };
 
-    let ech_grease_ext = config
-        .ech_mode
-        .as_ref()
-        .and_then(|mode| match mode {
-            EchMode::Grease(cfg) => Some(cfg.grease_ext(
-                config.provider.secure_random,
-                input.server_name.clone(),
-                &chp_payload,
-            )),
-            _ => None,
-        });
+    let ech_grease_ext = config.ech_mode.as_ref().and_then(|mode| match mode {
+        EchMode::Grease(cfg) => Some(cfg.grease_ext(
+            config.provider.secure_random,
+            input.server_name.clone(),
+            &chp_payload,
+        )),
+        _ => None,
+    });
 
     match (cx.data.ech_status, &mut ech_state) {
         // If we haven't offered ECH, or have offered ECH but got a non-rejecting HRR, then
@@ -793,9 +766,7 @@ fn emit_client_hello_for_retry(
             chp_payload = ech_state.ech_hello(chp_payload, retryreq, &tls13_session)?;
             cx.data.ech_status = EchStatus::Offered;
             // Store the ECH extension in case we need to carry it forward in a subsequent hello.
-            input.prev_ech_ext = chp_payload
-                .encrypted_client_hello
-                .clone();
+            input.prev_ech_ext = chp_payload.encrypted_client_hello.clone();
         }
         // If we haven't offered ECH, and have no ECH state, then consider whether to use GREASE
         // ECH.
@@ -1062,9 +1033,7 @@ impl ClientSessionValue {
 
         if let Some(resuming) = &found {
             if cx.common.is_quic() {
-                cx.common.quic.params = resuming
-                    .tls13()
-                    .map(|v| v.quic_params());
+                cx.common.quic.params = resuming.tls13().map(|v| v.quic_params());
             }
         }
 
@@ -1087,8 +1056,8 @@ impl ClientSessionValue {
 
     fn compatible_config(
         self,
-        server_cert_verifier: &Arc<dyn ServerCertVerifier>,
-        client_creds: &Arc<dyn ResolvesClientCert>,
+        server_cert_verifier: &dyn ServerCertVerifier,
+        client_creds: &dyn ResolvesClientCert,
     ) -> Option<Self> {
         match &self {
             Self::Tls13(v) => v

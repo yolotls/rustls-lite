@@ -8,10 +8,10 @@ use crate::crypto::cipher::{AeadKey, Iv};
 use crate::crypto::tls13::{Hkdf, HkdfExpander, OkmBlock};
 use crate::enums::AlertDescription;
 use crate::error::Error;
-use crate::tls13::Tls13CipherSuite;
 use crate::tls13::key_schedule::{
     hkdf_expand_label, hkdf_expand_label_aead_key, hkdf_expand_label_block,
 };
+use crate::tls13::Tls13CipherSuite;
 
 #[derive(Default)]
 pub(crate) struct Quic {
@@ -337,8 +337,7 @@ impl<'a> KeyBuilder<'a> {
 
         let packet_iv =
             hkdf_expand_label(self.expander.as_ref(), self.version.packet_iv_label(), &[]);
-        self.alg
-            .packet_key(packet_key, packet_iv)
+        self.alg.packet_key(packet_key, packet_iv)
     }
 
     /// Derive header protection keys
@@ -349,8 +348,7 @@ impl<'a> KeyBuilder<'a> {
             self.version.header_key_label(),
             &[],
         );
-        self.alg
-            .header_protection_key(header_key)
+        self.alg.header_protection_key(header_key)
     }
 }
 

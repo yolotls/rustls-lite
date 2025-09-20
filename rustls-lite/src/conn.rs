@@ -5,13 +5,13 @@ use core::ops::{Deref, DerefMut, Range};
 
 use kernel::KernelConnection;
 
-use crate::common_state::{CommonState, Context, DEFAULT_BUFFER_LIMIT, IoState, State};
+use crate::common_state::{CommonState, Context, IoState, State, DEFAULT_BUFFER_LIMIT};
 use crate::enums::{AlertDescription, ContentType, ProtocolVersion};
 use crate::error::{ApiMisuse, Error, PeerMisbehaved};
 use crate::log::trace;
-use crate::msgs::deframer::DeframerIter;
 use crate::msgs::deframer::buffers::{BufferProgress, DeframerVecBuffer, Delocator, Locator};
 use crate::msgs::deframer::handshake::HandshakeDeframer;
+use crate::msgs::deframer::DeframerIter;
 use crate::msgs::handshake::Random;
 use crate::msgs::message::{InboundPlainMessage, Message, MessagePayload};
 use crate::record_layer::Decrypted;
@@ -209,10 +209,7 @@ impl<Data> ConnectionCommon<Data> {
     ///
     /// See [`Self::set_buffer_limit`] for more information on how limits are applied.
     pub fn set_plaintext_buffer_limit(&mut self, limit: Option<usize>) {
-        self.core
-            .common_state
-            .received_plaintext
-            .set_limit(limit);
+        self.core.common_state.received_plaintext.set_limit(limit);
     }
 
     /// Sends a TLS1.3 `key_update` message to refresh a connection's keys.
@@ -379,10 +376,7 @@ impl<Data> ConnectionCore<Data> {
                 }
             }
 
-            if self
-                .common_state
-                .has_received_close_notify
-            {
+            if self.common_state.has_received_close_notify {
                 // "Any data received after a closure alert has been received MUST be ignored."
                 // -- <https://datatracker.ietf.org/doc/html/rfc8446#section-6.1>
                 // This is data that has already been accepted in `read_tls`.
@@ -461,10 +455,7 @@ impl<Data> ConnectionCore<Data> {
                     // * The payload size is indicative of a plaintext alert message.
                     ContentType::Alert
                         if version_is_tls13
-                            && !self
-                                .common_state
-                                .record_layer
-                                .has_decrypted()
+                            && !self.common_state.record_layer.has_decrypted()
                             && message.payload.len() <= 2 =>
                     {
                         true
@@ -477,11 +468,7 @@ impl<Data> ConnectionCore<Data> {
                     break (message.into_plain_message(), iter.bytes_consumed());
                 }
 
-                let message = match self
-                    .common_state
-                    .record_layer
-                    .decrypt_incoming(message)
-                {
+                let message = match self.common_state.record_layer.decrypt_incoming(message) {
                     // failed decryption during trial decryption is not allowed to be
                     // interleaved with partial handshake data.
                     Ok(None) if !self.hs_deframer.is_aligned() => {
@@ -558,9 +545,7 @@ impl<Data> ConnectionCore<Data> {
 
             if self.hs_deframer.has_message_ready() {
                 // trial decryption finishes with the first handshake message after it started.
-                self.common_state
-                    .record_layer
-                    .finish_trial_decryption();
+                self.common_state.record_layer.finish_trial_decryption();
 
                 return Ok(self.take_handshake_message(buffer, buffer_progress));
             }
@@ -601,9 +586,7 @@ impl<Data> ConnectionCore<Data> {
     ) -> Result<Box<dyn State<Data>>, Error> {
         // Drop CCS messages during handshake in TLS1.3
         if msg.typ == ContentType::ChangeCipherSpec
-            && !self
-                .common_state
-                .may_receive_application_data
+            && !self.common_state.may_receive_application_data
             && self.common_state.is_tls13()
         {
             if !msg.is_valid_ccs() {
@@ -616,8 +599,7 @@ impl<Data> ConnectionCore<Data> {
                 ));
             }
 
-            self.common_state
-                .received_tls13_change_cipher_spec()?;
+            self.common_state.received_tls13_change_cipher_spec()?;
             trace!("Dropping CCS");
             return Ok(state);
         }
@@ -643,18 +625,13 @@ impl<Data> ConnectionCore<Data> {
     }
 
     pub(crate) fn dangerous_extract_secrets(self) -> Result<ExtractedSecrets, Error> {
-        Ok(self
-            .dangerous_into_kernel_connection()?
-            .0)
+        Ok(self.dangerous_into_kernel_connection()?.0)
     }
 
     pub(crate) fn dangerous_into_kernel_connection(
         self,
     ) -> Result<(ExtractedSecrets, KernelConnection<Data>), Error> {
-        if !self
-            .common_state
-            .enable_secret_extraction
-        {
+        if !self.common_state.enable_secret_extraction {
             return Err(ApiMisuse::SecretExtractionRequiresPriorOptIn.into());
         }
 
@@ -662,11 +639,7 @@ impl<Data> ConnectionCore<Data> {
             return Err(Error::HandshakeNotComplete);
         }
 
-        if !self
-            .common_state
-            .sendable_tls
-            .is_empty()
-        {
+        if !self.common_state.sendable_tls.is_empty() {
             return Err(ApiMisuse::SecretExtractionWithPendingSendableData.into());
         }
 
@@ -694,11 +667,7 @@ impl<Data> ConnectionCore<Data> {
 
     /// Trigger a `refresh_traffic_keys` if required by `CommonState`.
     fn maybe_refresh_traffic_keys(&mut self) {
-        if mem::take(
-            &mut self
-                .common_state
-                .refresh_traffic_keys_pending,
-        ) {
+        if mem::take(&mut self.common_state.refresh_traffic_keys_pending) {
             let _ = self.refresh_traffic_keys();
         }
     }

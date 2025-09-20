@@ -4,11 +4,10 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use super::server_conn::ServerConnectionData;
-use crate::SupportedCipherSuite;
 use crate::common_state::{KxState, Protocol, State};
 use crate::conn::ConnectionRandoms;
-use crate::crypto::SupportedKxGroup;
 use crate::crypto::hash::Hash;
+use crate::crypto::SupportedKxGroup;
 use crate::enums::{
     AlertDescription, CertificateType, CipherSuite, HandshakeType, ProtocolVersion,
     SignatureAlgorithm, SignatureScheme,
@@ -27,7 +26,7 @@ use crate::msgs::persist;
 use crate::sealed::Sealed;
 use crate::server::{ClientHello, ServerConfig};
 use crate::sign::CertifiedKey;
-use crate::sync::Arc;
+use crate::SupportedCipherSuite;
 
 pub(super) type NextState<'a> = Box<dyn State<ServerConnectionData> + 'a>;
 pub(super) type NextStateOrError<'a> = Result<NextState<'a>, Error>;
@@ -126,15 +125,10 @@ impl ExtensionProcessing {
         // Send status_request response if we have one.  This is not allowed
         // if we're resuming, and is only triggered if we have an OCSP response
         // to send.
-        if !for_resume
-            && hello
-                .certificate_status_request
-                .is_some()
-        {
+        if !for_resume && hello.certificate_status_request.is_some() {
             if ocsp_response.is_some() && !cx.common.is_tls13() {
                 // Only TLS1.2 sends confirmation in ServerHello
-                self.extensions
-                    .certificate_status_request_ack = Some(());
+                self.extensions.certificate_status_request_ack = Some(());
             }
         } else {
             // Throw away any OCSP response so we don't try to send it later.
@@ -142,22 +136,14 @@ impl ExtensionProcessing {
         }
 
         let expected_client_type = self.process_cert_type_extension(
-            hello
-                .client_certificate_types
-                .as_deref(),
-            config
-                .verifier
-                .supported_certificate_types(),
+            hello.client_certificate_types.as_deref(),
+            config.verifier.supported_certificate_types(),
             cx,
         )?;
 
         let expected_server_type = self.process_cert_type_extension(
-            hello
-                .server_certificate_types
-                .as_deref(),
-            config
-                .cert_resolver
-                .supported_certificate_types(),
+            hello.server_certificate_types.as_deref(),
+            config.cert_resolver.supported_certificate_types(),
             cx,
         )?;
 
@@ -201,8 +187,7 @@ impl ExtensionProcessing {
 
         // Confirm use of EMS if offered.
         if using_ems {
-            self.extensions
-                .extended_master_secret_ack = Some(());
+            self.extensions.extended_master_secret_ack = Some(());
         }
     }
 
@@ -262,7 +247,7 @@ pub(super) struct CertificateTypes {
 }
 
 pub(crate) struct ExpectClientHello {
-    pub(super) config: Arc<ServerConfig>,
+    pub(super) config: ServerConfig,
     pub(super) extra_exts: ServerExtensionsInput<'static>,
     pub(super) transcript: HandshakeHashOrBuffer,
     pub(super) session_id: SessionId,
@@ -272,10 +257,7 @@ pub(crate) struct ExpectClientHello {
 }
 
 impl ExpectClientHello {
-    pub(super) fn new(
-        config: Arc<ServerConfig>,
-        extra_exts: ServerExtensionsInput<'static>,
-    ) -> Self {
+    pub(super) fn new(config: ServerConfig, extra_exts: ServerExtensionsInput<'static>) -> Self {
         let mut transcript_buffer = HandshakeHashBuffer::new();
 
         if config.verifier.offer_client_auth() {
@@ -299,12 +281,8 @@ impl ExpectClientHello {
         mut input: ClientHelloInput<'_>,
         cx: &mut ServerContext<'_>,
     ) -> NextStateOrError<'static> {
-        let tls13_enabled = self
-            .config
-            .supports_version(ProtocolVersion::TLSv1_3);
-        let tls12_enabled = self
-            .config
-            .supports_version(ProtocolVersion::TLSv1_2);
+        let tls13_enabled = self.config.supports_version(ProtocolVersion::TLSv1_3);
+        let tls12_enabled = self.config.supports_version(ProtocolVersion::TLSv1_2);
 
         cx.data.sni = self
             .config
@@ -363,23 +341,16 @@ impl ExpectClientHello {
             .config
             .provider
             .iter_cipher_suites()
-            .filter(|scs| {
-                input
-                    .client_hello
-                    .cipher_suites
-                    .contains(&scs.suite())
-            })
+            .filter(|scs| input.client_hello.cipher_suites.contains(&scs.suite()))
             .collect::<Vec<_>>();
 
         input.sig_schemes.retain(|scheme| {
-            client_suites
-                .iter()
-                .any(|&suite| match suite {
-                    SupportedCipherSuite::Tls12(tls12) => {
-                        tls12.usable_for_signature_algorithm(scheme.algorithm())
-                    }
-                    SupportedCipherSuite::Tls13(_) => true,
-                })
+            client_suites.iter().any(|&suite| match suite {
+                SupportedCipherSuite::Tls12(tls12) => {
+                    tls12.usable_for_signature_algorithm(scheme.algorithm())
+                }
+                SupportedCipherSuite::Tls13(_) => true,
+            })
         });
 
         // Choose a certificate.
@@ -443,16 +414,10 @@ impl ExpectClientHello {
         let mut supported_groups = Vec::with_capacity(client_groups.len());
 
         for offered_group in client_groups {
-            let supported = self
-                .config
-                .provider
-                .kx_groups
-                .iter()
-                .find(|skxg| {
-                    let named_group = skxg.name();
-                    named_group == *offered_group
-                        && named_group.usable_for_version(selected_version)
-                });
+            let supported = self.config.provider.kx_groups.iter().find(|skxg| {
+                let named_group = skxg.name();
+                named_group == *offered_group && named_group.usable_for_version(selected_version)
+            });
 
             match offered_group.key_exchange_algorithm() {
                 KeyExchangeAlgorithm::DHE => {
@@ -469,46 +434,41 @@ impl ExpectClientHello {
             }
         }
 
-        let first_supported_dhe_kxg = if selected_version == ProtocolVersion::TLSv1_2 {
-            // https://datatracker.ietf.org/doc/html/rfc7919#section-4 (paragraph 2)
-            let first_supported_dhe_kxg = self
-                .config
-                .provider
-                .kx_groups
-                .iter()
-                .find(|skxg| skxg.name().key_exchange_algorithm() == KeyExchangeAlgorithm::DHE);
-            ffdhe_possible |= !ffdhe_offered && first_supported_dhe_kxg.is_some();
-            first_supported_dhe_kxg
-        } else {
-            // In TLS1.3, the server may only directly negotiate a group.
-            None
-        };
+        let first_supported_dhe_kxg =
+            if selected_version == ProtocolVersion::TLSv1_2 {
+                // https://datatracker.ietf.org/doc/html/rfc7919#section-4 (paragraph 2)
+                let first_supported_dhe_kxg =
+                    self.config.provider.kx_groups.iter().find(|skxg| {
+                        skxg.name().key_exchange_algorithm() == KeyExchangeAlgorithm::DHE
+                    });
+                ffdhe_possible |= !ffdhe_offered && first_supported_dhe_kxg.is_some();
+                first_supported_dhe_kxg
+            } else {
+                // In TLS1.3, the server may only directly negotiate a group.
+                None
+            };
 
         if !ecdhe_possible && !ffdhe_possible {
             return Err(PeerIncompatible::NoKxGroupsInCommon);
         }
 
-        let mut suitable_suites_iter = self
-            .config
-            .provider
-            .iter_cipher_suites()
-            .filter(|suite| {
-                let tls12 = match suite {
-                    SupportedCipherSuite::Tls12(tls12)
-                        if selected_version == ProtocolVersion::TLSv1_2 =>
-                    {
-                        tls12
-                    }
-                    SupportedCipherSuite::Tls13(tls13)
-                        if selected_version == ProtocolVersion::TLSv1_3 =>
-                    {
-                        return tls13.usable_for_protocol(protocol);
-                    }
-                    _ => return false,
-                };
+        let mut suitable_suites_iter = self.config.provider.iter_cipher_suites().filter(|suite| {
+            let tls12 = match suite {
+                SupportedCipherSuite::Tls12(tls12)
+                    if selected_version == ProtocolVersion::TLSv1_2 =>
+                {
+                    tls12
+                }
+                SupportedCipherSuite::Tls13(tls13)
+                    if selected_version == ProtocolVersion::TLSv1_3 =>
+                {
+                    return tls13.usable_for_protocol(protocol);
+                }
+                _ => return false,
+            };
 
-                // Reduce our supported ciphersuites by the certified key's algorithm.
-                tls12.usable_for_signature_algorithm(sig_key_algorithm)
+            // Reduce our supported ciphersuites by the certified key's algorithm.
+            tls12.usable_for_signature_algorithm(sig_key_algorithm)
 
                 // And protocol
                 && tls12.usable_for_protocol(protocol)
@@ -516,7 +476,7 @@ impl ExpectClientHello {
                 // And support for one of the key exchange groups
                 && (ecdhe_possible && tls12.usable_for_kx_algorithm(KeyExchangeAlgorithm::ECDHE)
                 || ffdhe_possible && tls12.usable_for_kx_algorithm(KeyExchangeAlgorithm::DHE))
-            });
+        });
 
         // RFC 7919 (https://datatracker.ietf.org/doc/html/rfc7919#section-4) requires us to send
         // the InsufficientSecurity alert in case we don't recognize client's FFDHE groups (i.e.,
@@ -531,9 +491,7 @@ impl ExpectClientHello {
             client_suites
                 .iter()
                 .find_map(|client_suite| {
-                    suitable_suites
-                        .iter()
-                        .find(|x| *client_suite == x.suite())
+                    suitable_suites.iter().find(|x| *client_suite == x.suite())
                 })
                 .copied()
         }
@@ -541,11 +499,9 @@ impl ExpectClientHello {
 
         // Finally, choose a key exchange group that is compatible with the selected cipher
         // suite.
-        let maybe_skxg = supported_groups
-            .iter()
-            .find(|kx_group| {
-                suite.usable_for_kx_algorithm(kx_group.name().key_exchange_algorithm())
-            });
+        let maybe_skxg = supported_groups.iter().find(|kx_group| {
+            suite.usable_for_kx_algorithm(kx_group.name().key_exchange_algorithm())
+        });
 
         if selected_version == ProtocolVersion::TLSv1_3 {
             // This unwrap is structurally guaranteed by the early return for `!ffdhe_possible && !ecdhe_possible`
@@ -651,15 +607,12 @@ pub(super) fn process_client_hello<'m>(
         assert!(cx.data.sni.is_none())
     }
 
-    let sig_schemes = client_hello
-        .signature_schemes
-        .as_ref()
-        .ok_or_else(|| {
-            cx.common.send_fatal_alert(
-                AlertDescription::HandshakeFailure,
-                PeerIncompatible::SignatureAlgorithmsExtensionRequired,
-            )
-        })?;
+    let sig_schemes = client_hello.signature_schemes.as_ref().ok_or_else(|| {
+        cx.common.send_fatal_alert(
+            AlertDescription::HandshakeFailure,
+            PeerIncompatible::SignatureAlgorithmsExtensionRequired,
+        )
+    })?;
 
     Ok(ClientHelloInput {
         message,

@@ -7,10 +7,9 @@ use zeroize::Zeroizing;
 use crate::client::ResolvesClientCert;
 use crate::enums::{CipherSuite, ProtocolVersion};
 use crate::error::InvalidMessage;
-use crate::msgs::base::{MaybeEmpty, PayloadU8, PayloadU16};
+use crate::msgs::base::{MaybeEmpty, PayloadU16, PayloadU8};
 use crate::msgs::codec::{Codec, Reader};
 use crate::msgs::handshake::{ProtocolName, SessionId};
-use crate::sync::{Arc, Weak};
 use crate::tls12::Tls12CipherSuite;
 use crate::tls13::Tls13CipherSuite;
 use crate::verify::{PeerIdentity, ServerCertVerifier};
@@ -51,9 +50,7 @@ impl<T: core::ops::Deref<Target = ClientSessionCommon>> Retrieved<T> {
     pub(crate) fn has_expired(&self) -> bool {
         let common = &*self.value;
         common.lifetime_secs != 0
-            && common
-                .epoch
-                .saturating_add(u64::from(common.lifetime_secs))
+            && common.epoch.saturating_add(u64::from(common.lifetime_secs))
                 < self.retrieved_at.as_secs()
     }
 }
@@ -79,11 +76,11 @@ pub struct Tls13ClientSessionValue {
 impl Tls13ClientSessionValue {
     pub(crate) fn new(
         suite: &'static Tls13CipherSuite,
-        ticket: Arc<PayloadU16>,
+        ticket: PayloadU16,
         secret: &[u8],
         peer_identity: PeerIdentity,
-        server_cert_verifier: &Arc<dyn ServerCertVerifier>,
-        client_creds: &Arc<dyn ResolvesClientCert>,
+        server_cert_verifier: &dyn ServerCertVerifier,
+        client_creds: &dyn ResolvesClientCert,
         time_now: UnixTime,
         lifetime_secs: u32,
         age_add: u32,
@@ -161,11 +158,11 @@ impl Tls12ClientSessionValue {
     pub(crate) fn new(
         suite: &'static Tls12CipherSuite,
         session_id: SessionId,
-        ticket: Arc<PayloadU16>,
+        ticket: PayloadU16,
         master_secret: &[u8; 48],
         peer_identity: PeerIdentity,
-        server_cert_verifier: &Arc<dyn ServerCertVerifier>,
-        client_creds: &Arc<dyn ResolvesClientCert>,
+        server_cert_verifier: &dyn ServerCertVerifier,
+        client_creds: &dyn ResolvesClientCert,
         time_now: UnixTime,
         lifetime_secs: u32,
         extended_ms: bool,
@@ -190,7 +187,7 @@ impl Tls12ClientSessionValue {
         &self.master_secret
     }
 
-    pub(crate) fn ticket(&mut self) -> Arc<PayloadU16> {
+    pub(crate) fn ticket(&mut self) -> PayloadU16 {
         self.common.ticket.clone()
     }
 
@@ -219,57 +216,62 @@ impl core::ops::Deref for Tls12ClientSessionValue {
 
 #[derive(Debug, Clone)]
 pub struct ClientSessionCommon {
-    ticket: Arc<PayloadU16>,
+    ticket: PayloadU16,
     epoch: u64,
     lifetime_secs: u32,
-    peer_identity: Arc<PeerIdentity>,
-    server_cert_verifier: Weak<dyn ServerCertVerifier>,
-    client_creds: Weak<dyn ResolvesClientCert>,
+    peer_identity: PeerIdentity,
+    server_cert_verifier: dyn ServerCertVerifier,
+    client_creds: dyn ResolvesClientCert,
 }
 
 impl ClientSessionCommon {
     fn new(
-        ticket: Arc<PayloadU16>,
+        ticket: PayloadU16,
         time_now: UnixTime,
         lifetime_secs: u32,
         peer_identity: PeerIdentity,
-        server_cert_verifier: &Arc<dyn ServerCertVerifier>,
-        client_creds: &Arc<dyn ResolvesClientCert>,
+        server_cert_verifier: &dyn ServerCertVerifier,
+        client_creds: &dyn ResolvesClientCert,
     ) -> Self {
         Self {
             ticket,
             epoch: time_now.as_secs(),
             lifetime_secs: cmp::min(lifetime_secs, MAX_TICKET_LIFETIME),
-            peer_identity: Arc::new(peer_identity),
-            server_cert_verifier: Arc::downgrade(server_cert_verifier),
-            client_creds: Arc::downgrade(client_creds),
+            peer_identity: peer_identity,
+            server_cert_verifier: server_cert_verifier,
+            client_creds: client_creds,
         }
     }
 
     pub(crate) fn compatible_config(
         &self,
-        server_cert_verifier: &Arc<dyn ServerCertVerifier>,
-        client_creds: &Arc<dyn ResolvesClientCert>,
+        server_cert_verifier: &dyn ServerCertVerifier,
+        client_creds: &dyn ResolvesClientCert,
     ) -> bool {
-        let same_verifier = Weak::ptr_eq(
-            &Arc::downgrade(server_cert_verifier),
-            &self.server_cert_verifier,
-        );
-        let same_creds = Weak::ptr_eq(&Arc::downgrade(client_creds), &self.client_creds);
+        // TODO - provide eq
+        return false;
+        /*
+            let same_verifier = Weak::ptr_eq(
+                &Arc::downgrade(server_cert_verifier),
+                &self.server_cert_verifier,
+            );
 
-        match (same_verifier, same_creds) {
-            (true, true) => true,
-            (false, _) => {
-                crate::log::trace!("resumption not allowed between different ServerCertVerifiers");
-                false
-            }
-            (_, _) => {
-                crate::log::trace!(
-                    "resumption not allowed between different ResolvesClientCert values"
-                );
-                false
-            }
+            let same_creds = Weak::ptr_eq(&Arc::downgrade(client_creds), &self.client_creds);
+
+            match (same_verifier, same_creds) {
+                (true, true) => true,
+                (false, _) => {
+                    crate::log::trace!("resumption not allowed between different ServerCertVerifiers");
+                    false
+                }
+                (_, _) => {
+                    crate::log::trace!(
+                        "resumption not allowed between different ResolvesClientCert values"
+                    );
+                    false
+                }
         }
+                */
     }
 
     pub(crate) fn peer_identity(&self) -> &PeerIdentity {
@@ -353,10 +355,7 @@ impl Codec<'_> for Tls12ServerSessionValue {
         Ok(Self {
             common: CommonServerSessionValue::read(r)?,
             master_secret: Zeroizing::new(
-                match r
-                    .take(48)
-                    .and_then(|slice| slice.try_into().ok())
-                {
+                match r.take(48).and_then(|slice| slice.try_into().ok()) {
                     Some(array) => array,
                     None => return Err(InvalidMessage::MessageTooShort),
                 },
@@ -423,8 +422,7 @@ impl Codec<'_> for Tls13ServerSessionValue {
     fn encode(&self, bytes: &mut Vec<u8>) {
         self.common.encode(bytes);
         self.secret.encode(bytes);
-        self.age_obfuscation_offset
-            .encode(bytes);
+        self.age_obfuscation_offset.encode(bytes);
     }
 
     fn read(r: &mut Reader<'_>) -> Result<Self, InvalidMessage> {

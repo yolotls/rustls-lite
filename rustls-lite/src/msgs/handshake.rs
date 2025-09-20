@@ -17,10 +17,10 @@ use crate::enums::{
 use crate::error::InvalidMessage;
 use crate::ffdhe_groups::FfdheGroup;
 use crate::log::warn;
-use crate::msgs::base::{MaybeEmpty, NonEmpty, Payload, PayloadU8, PayloadU16, PayloadU24};
+use crate::msgs::base::{MaybeEmpty, NonEmpty, Payload, PayloadU16, PayloadU24, PayloadU8};
 use crate::msgs::codec::{
-    self, CERTIFICATE_MAX_SIZE_LIMIT, Codec, LengthPrefixedBuffer, ListLength, Reader,
-    TlsListElement, TlsListIter,
+    self, Codec, LengthPrefixedBuffer, ListLength, Reader, TlsListElement, TlsListIter,
+    CERTIFICATE_MAX_SIZE_LIMIT,
 };
 use crate::msgs::enums::{
     CertificateStatusType, ClientCertificateType, Compression, ECCurveType, ECPointFormat,
@@ -28,7 +28,6 @@ use crate::msgs::enums::{
     PskKeyExchangeMode, ServerNameType,
 };
 use crate::rand;
-use crate::sync::Arc;
 use crate::verify::DigitallySignedStruct;
 use crate::x509::wrap_in_sequence;
 
@@ -315,9 +314,7 @@ impl<'a> Codec<'a> for ServerNamePayload<'a> {
         ServerNameType::HostName.encode(server_name_list.buf);
         let name_slice = dns_name.as_ref().as_bytes();
         (name_slice.len() as u16).encode(server_name_list.buf);
-        server_name_list
-            .buf
-            .extend_from_slice(name_slice);
+        server_name_list.buf.extend_from_slice(name_slice);
     }
 
     fn read(r: &mut Reader<'a>) -> Result<Self, InvalidMessage> {
@@ -993,10 +990,7 @@ impl ClientExtensions<'_> {
         let mut exts = self.order_insensitive_extensions_in_random_order();
         exts.extend(&self.contiguous_extensions);
 
-        if self
-            .encrypted_client_hello_outer
-            .is_some()
-        {
+        if self.encrypted_client_hello_outer.is_some() {
             exts.push(ExtensionType::EncryptedClientHelloOuterExtensions);
         }
         if self.encrypted_client_hello.is_some() {
@@ -1090,9 +1084,7 @@ fn trim_hostname_trailing_dot_for_sni(dns_name: &DnsName<'_>) -> DnsName<'static
     // ASCII encoding without a trailing dot"
     if dns_name_str.ends_with('.') {
         let trimmed = &dns_name_str[0..dns_name_str.len() - 1];
-        DnsName::try_from(trimmed)
-            .unwrap()
-            .to_owned()
+        DnsName::try_from(trimmed).unwrap().to_owned()
     } else {
         dns_name.to_owned()
     }
@@ -1313,11 +1305,7 @@ impl ClientHelloPayload {
         self.key_shares
             .as_ref()
             .map(|entries| {
-                has_duplicates::<_, _, u16>(
-                    entries
-                        .iter()
-                        .map(|kse| u16::from(kse.group)),
-                )
+                has_duplicates::<_, _, u16>(entries.iter().map(|kse| u16::from(kse.group)))
             })
             .unwrap_or_default()
     }
@@ -1430,11 +1418,7 @@ impl<'a> Codec<'a> for HelloRetryRequestExtensions<'a> {
     fn encode(&self, bytes: &mut Vec<u8>) {
         let extensions = LengthPrefixedBuffer::new(ListLength::U16, bytes);
 
-        for ext in self
-            .order
-            .as_deref()
-            .unwrap_or(Self::ALL_EXTENSIONS)
-        {
+        for ext in self.order.as_deref().unwrap_or(Self::ALL_EXTENSIONS) {
             self.encode_one(*ext, extensions.buf);
         }
     }
@@ -1507,12 +1491,7 @@ impl HelloRetryRequest {
             //
             // See draft-ietf-tls-esni-18 7.2.1:
             // <https://datatracker.ietf.org/doc/html/draft-ietf-tls-esni-18#name-sending-helloretryrequest-2>
-            Encoding::EchConfirmation
-                if self
-                    .extensions
-                    .encrypted_client_hello
-                    .is_some() =>
-            {
+            Encoding::EchConfirmation if self.extensions.encrypted_client_hello.is_some() => {
                 let hrr_confirmation = [0u8; 8];
                 HelloRetryRequestExtensions {
                     encrypted_client_hello: Some(Payload::Borrowed(&hrr_confirmation)),
@@ -1581,8 +1560,7 @@ impl Codec<'_> for ServerHelloPayload {
             extensions,
         };
 
-        r.expect_empty("ServerHelloPayload")
-            .map(|_| ret)
+        r.expect_empty("ServerHelloPayload").map(|_| ret)
     }
 }
 
@@ -1620,12 +1598,7 @@ pub(crate) struct CertificateChain<'a>(pub(crate) Vec<CertificateDer<'a>>);
 
 impl CertificateChain<'_> {
     pub(crate) fn into_owned(self) -> CertificateChain<'static> {
-        CertificateChain(
-            self.0
-                .into_iter()
-                .map(|c| c.into_owned())
-                .collect(),
-        )
+        CertificateChain(self.0.into_iter().map(|c| c.into_owned()).collect())
     }
 }
 
@@ -1796,23 +1769,12 @@ impl<'a> CertificatePayloadTls13<'a> {
             .extensions
             .status
             .as_ref()
-            .map(|status| {
-                status
-                    .ocsp_response
-                    .0
-                    .clone()
-                    .into_vec()
-            })
+            .map(|status| status.ocsp_response.0.clone().into_vec())
             .unwrap_or_default()
     }
 
     pub(crate) fn into_certificate_chain(self) -> CertificateChain<'a> {
-        CertificateChain(
-            self.entries
-                .into_iter()
-                .map(|e| e.cert)
-                .collect(),
-        )
+        CertificateChain(self.entries.into_iter().map(|e| e.cert).collect())
     }
 }
 
@@ -2268,14 +2230,15 @@ pub(crate) struct NewSessionTicketPayload {
     // Tickets can be large (KB), so we deserialise this straight
     // into an Arc, so it can be passed directly into the client's
     // session object without copying.
-    pub(crate) ticket: Arc<PayloadU16>,
+    // TODO: And without Arc another way...
+    pub(crate) ticket: PayloadU16,
 }
 
 impl NewSessionTicketPayload {
     pub(crate) fn new(lifetime_hint: u32, ticket: Vec<u8>) -> Self {
         Self {
             lifetime_hint,
-            ticket: Arc::new(PayloadU16::new(ticket)),
+            ticket: PayloadU16::new(ticket),
         }
     }
 }
@@ -2288,7 +2251,7 @@ impl Codec<'_> for NewSessionTicketPayload {
 
     fn read(r: &mut Reader<'_>) -> Result<Self, InvalidMessage> {
         let lifetime = u32::read(r)?;
-        let ticket = Arc::new(PayloadU16::read(r)?);
+        let ticket = PayloadU16::read(r)?;
 
         Ok(Self {
             lifetime_hint: lifetime,
@@ -2335,7 +2298,7 @@ pub(crate) struct NewSessionTicketPayloadTls13 {
     pub(crate) lifetime: u32,
     pub(crate) age_add: u32,
     pub(crate) nonce: PayloadU8,
-    pub(crate) ticket: Arc<PayloadU16>,
+    pub(crate) ticket: PayloadU16,
     pub(crate) extensions: NewSessionTicketExtensions,
 }
 
@@ -2345,7 +2308,7 @@ impl NewSessionTicketPayloadTls13 {
             lifetime,
             age_add,
             nonce: PayloadU8::new(nonce.to_vec()),
-            ticket: Arc::new(PayloadU16::new(ticket)),
+            ticket: PayloadU16::new(ticket),
             extensions: NewSessionTicketExtensions::default(),
         }
     }
@@ -2365,11 +2328,11 @@ impl Codec<'_> for NewSessionTicketPayloadTls13 {
         let age_add = u32::read(r)?;
         let nonce = PayloadU8::read(r)?;
         // nb. RFC8446: `opaque ticket<1..2^16-1>;`
-        let ticket = Arc::new(match PayloadU16::<NonEmpty>::read(r) {
+        let ticket = match PayloadU16::<NonEmpty>::read(r) {
             Err(InvalidMessage::IllegalEmptyValue) => Err(InvalidMessage::EmptyTicketValue),
             Err(err) => Err(err),
             Ok(pl) => Ok(PayloadU16::new(pl.0)),
-        }?);
+        }?;
         let extensions = NewSessionTicketExtensions::read(r)?;
 
         Ok(Self {
@@ -2707,9 +2670,7 @@ impl<'a> HandshakeMessagePayload<'a> {
             HandshakePayload::ClientHello(ch) => match &ch.preshared_key_offer {
                 Some(offer) => {
                     let mut binders_encoding = Vec::new();
-                    offer
-                        .binders
-                        .encode(&mut binders_encoding);
+                    offer.binders.encode(&mut binders_encoding);
                     binders_encoding.len()
                 }
                 _ => 0,
@@ -2720,9 +2681,7 @@ impl<'a> HandshakeMessagePayload<'a> {
 
     pub(crate) fn payload_encode(&self, bytes: &mut Vec<u8>, encoding: Encoding) {
         // output type, length, and encoded payload
-        self.0
-            .wire_handshake_type()
-            .encode(bytes);
+        self.0.wire_handshake_type().encode(bytes);
 
         let nested = LengthPrefixedBuffer::new(
             ListLength::U24 {
@@ -2797,8 +2756,7 @@ impl Codec<'_> for HpkeKeyConfig {
         self.config_id.encode(bytes);
         self.kem_id.encode(bytes);
         self.public_key.encode(bytes);
-        self.symmetric_cipher_suites
-            .encode(bytes);
+        self.symmetric_cipher_suites.encode(bytes);
     }
 
     fn read(r: &mut Reader<'_>) -> Result<Self, InvalidMessage> {
@@ -2824,11 +2782,7 @@ impl EchConfigContents {
     /// Returns true if there is more than one extension of a given
     /// type.
     pub(crate) fn has_duplicate_extension(&self) -> bool {
-        has_duplicates::<_, _, u16>(
-            self.extensions
-                .iter()
-                .map(|ext| ext.ext_type()),
-        )
+        has_duplicates::<_, _, u16>(self.extensions.iter().map(|ext| ext.ext_type()))
     }
 
     /// Returns true if there is at least one mandatory unsupported extension.
@@ -2857,13 +2811,9 @@ impl Codec<'_> for EchConfigContents {
             key_config: HpkeKeyConfig::read(r)?,
             maximum_name_length: u8::read(r)?,
             public_name: {
-                DnsName::try_from(
-                    PayloadU8::<MaybeEmpty>::read(r)?
-                        .0
-                        .as_slice(),
-                )
-                .map_err(|_| InvalidMessage::InvalidServerName)?
-                .to_owned()
+                DnsName::try_from(PayloadU8::<MaybeEmpty>::read(r)?.0.as_slice())
+                    .map_err(|_| InvalidMessage::InvalidServerName)?
+                    .to_owned()
             },
             extensions: Vec::read(r)?,
         })
@@ -2956,8 +2906,7 @@ impl Codec<'_> for EchConfigExtension {
             _ => Self::Unknown(UnknownExtension::read(typ, &mut sub)),
         };
 
-        sub.expect_empty("EchConfigExtension")
-            .map(|_| ext)
+        sub.expect_empty("EchConfigExtension").map(|_| ext)
     }
 }
 
@@ -3103,17 +3052,11 @@ impl DuplicateExtensionChecker {
 }
 
 fn low_quality_integer_hash(mut x: u32) -> u32 {
-    x = x
-        .wrapping_add(0x7ed55d16)
-        .wrapping_add(x << 12);
+    x = x.wrapping_add(0x7ed55d16).wrapping_add(x << 12);
     x = (x ^ 0xc761c23c) ^ (x >> 19);
-    x = x
-        .wrapping_add(0x165667b1)
-        .wrapping_add(x << 5);
+    x = x.wrapping_add(0x165667b1).wrapping_add(x << 5);
     x = x.wrapping_add(0xd3a2646c) ^ (x << 9);
-    x = x
-        .wrapping_add(0xfd7046c5)
-        .wrapping_add(x << 3);
+    x = x.wrapping_add(0xfd7046c5).wrapping_add(x << 3);
     x = (x ^ 0xb55a4f09) ^ (x >> 16);
     x
 }
@@ -3129,9 +3072,7 @@ mod tests {
             payload: Payload::new(vec![0x42]),
         });
         let mut config = config_template();
-        config
-            .extensions
-            .push(unknown_ext.clone());
+        config.extensions.push(unknown_ext.clone());
         config.extensions.push(unknown_ext);
 
         assert!(config.has_duplicate_extension());
@@ -3145,9 +3086,7 @@ mod tests {
             payload: Payload::new(vec![0x42]),
         });
         let mut config = config_template();
-        config
-            .extensions
-            .push(mandatory_unknown_ext);
+        config.extensions.push(mandatory_unknown_ext);
 
         assert!(!config.has_duplicate_extension());
         assert!(config.has_unknown_mandatory_extension());
