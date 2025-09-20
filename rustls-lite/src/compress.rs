@@ -234,7 +234,7 @@ impl CompressionCache {
 
 impl Default for CompressionCache {
     fn default() -> Self {
-        { Self::Disabled }
+        Self::Disabled
     }
 }
 

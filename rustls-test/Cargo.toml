@@ -1,8 +1,0 @@
-[package]
-name = "rustls-lite-test"
-version = "0.1.0"
-edition = "2021"
-publish = false
-
-[dependencies]
-rustls-lite = { path = "../rustls-lite", default-features = false, features = [] }

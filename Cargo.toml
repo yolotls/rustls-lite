@@ -1,29 +1,7 @@
 [workspace]
 members = [
-  # Bogo test shim
-  "bogo",
-  # CI benchmarks
-  "ci-bench",
-  # Network-based tests
-  "connect-tests",
-  # tests and example code
-  "examples",
-  # Tests that require OpenSSL
-  "openssl-tests",
-  # example of custom provider
-  "provider-example",
   # the main library and tests
   "rustls-lite",
-  # common code for testing the core crate
-  "rustls-test",
-  # benchmarking tool
-  "rustls-bench",
-  # experimental post-quantum algorithm support
-  "rustls-post-quantum",
-  # rustls cryptography provider integration tests
-  "rustls-provider-test",
-  # rustls cryptography provider for fuzzing
-  "rustls-fuzzing-provider",
 ]
 
 ## Deliberately not included in `members`:
@@ -34,7 +12,6 @@ exclude = [
 
 default-members = [
   # ---
-  "examples",
   "rustls-lite",
 ]
 resolver = "2"
@@ -46,8 +23,6 @@ async-trait = "0.1.74"
 aws-lc-rs = { version = "1.14", default-features = false }
 base64 = "0.22"
 bencher = "0.1.5"
-brotli = { version = "8", default-features = false, features = ["std"] }
-brotli-decompressor = "5.0.0"
 byteorder = "1.4.3"
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 clap = { version = "4.3.21", features = ["derive", "env"] }
@@ -81,7 +56,6 @@ ring = "0.17"
 rsa = { version = "0.9", features = ["sha2"], default-features = false }
 rustc-hash = "2"
 #rustls-graviola = { version = "0.2" }
-rustls-lite-test = { path = "rustls-test/" }
 rustls-lite-fuzzing-provider = { path = "rustls-fuzzing-provider/" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
