@@ -110,4 +110,3 @@ pub(crate) fn prf(out: &mut [u8], hmac_key: &dyn hmac::Key, label: &[u8], seed: 
         previous_a = Some(a_i);
     }
 }
-

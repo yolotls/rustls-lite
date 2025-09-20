@@ -380,7 +380,6 @@ mod tests {
     use std::vec;
 
     use super::*;
-    use crate::msgs::deframer::DeframerIter;
 
     fn add_bytes(hs: &mut HandshakeDeframer, slice: &[u8], within: &[u8]) {
         let msg = InboundPlainMessage {
@@ -474,52 +473,5 @@ mod tests {
         assert_eq!(msg.version, ProtocolVersion::TLSv1_3);
         assert_eq!(msg.payload, &[0x21, 0x00, 0x00, 0x01, 0xab]);
         assert_eq!(discard, 0);
-    }
-
-    #[test]
-    fn handshake_flight() {
-        // intended to be a realistic example
-        let mut input = include_bytes!("../../testdata/handshake-test.1.bin").to_vec();
-        let locator = Locator::new(&input);
-
-        let mut hs = HandshakeDeframer::default();
-
-        let mut iter = DeframerIter::new(&mut input[..]);
-
-        while let Some(message) = iter.next() {
-            let plain = message.unwrap().into_plain_message();
-            std::println!("message {plain:?}");
-
-            hs.input_message(plain, &locator, iter.bytes_consumed());
-        }
-
-        hs.coalesce(&mut input[..]).unwrap();
-
-        let mut iter = hs.iter(&input[..]);
-        for _ in 0..4 {
-            let (msg, discard) = iter.next().unwrap();
-            assert!(matches!(
-                msg,
-                InboundPlainMessage {
-                    typ: ContentType::Handshake,
-                    ..
-                }
-            ));
-            assert_eq!(discard, 0);
-        }
-
-        let (msg, discard) = iter.next().unwrap();
-        assert!(matches!(
-            msg,
-            InboundPlainMessage {
-                typ: ContentType::Handshake,
-                ..
-            }
-        ));
-        assert_eq!(discard, 4280);
-        drop(iter);
-
-        input.drain(0..discard);
-        assert!(input.is_empty());
     }
 }

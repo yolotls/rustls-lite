@@ -166,11 +166,11 @@ impl KernelConnection<ClientConnectionData> {
     ///
     /// Code to parse out the payload should look something like this
     /// ```no_run
-    /// use rustls::{ContentType, HandshakeType};
-    /// use rustls::kernel::KernelConnection;
-    /// use rustls::client::ClientConnectionData;
+    /// use rustls_lite::{ContentType, HandshakeType};
+    /// use rustls_lite::kernel::KernelConnection;
+    /// use rustls_lite::client::ClientConnectionData;
     ///
-    /// # fn doctest(conn: &mut KernelConnection<ClientConnectionData>, typ: ContentType, message: &[u8]) -> Result<(), rustls::Error> {
+    /// # fn doctest(conn: &mut KernelConnection<ClientConnectionData>, typ: ContentType, message: &[u8]) -> Result<(), rustls_lite::Error> {
     /// let conn: &mut KernelConnection<ClientConnectionData> = // ...
     /// #   conn;
     /// let typ: ContentType = // ...

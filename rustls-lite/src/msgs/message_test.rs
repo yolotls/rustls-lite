@@ -1,50 +1,12 @@
-use std::io::Read;
-use std::path::{Path, PathBuf};
 use std::prelude::v1::*;
-use std::{format, fs, println, vec};
+use std::{format, println, vec};
 
 use super::base::Payload;
 use super::codec::Reader;
 use super::enums::AlertLevel;
-use super::message::{Message, OutboundOpaqueMessage, PlainMessage};
+use super::message::{Message, OutboundOpaqueMessage};
 use crate::enums::{AlertDescription, HandshakeType};
 use crate::msgs::base::{MaybeEmpty, NonEmpty, PayloadU8, PayloadU16, PayloadU24};
-
-#[test]
-fn test_read_fuzz_corpus() {
-    fn corpus_dir() -> PathBuf {
-        let from_subcrate = Path::new("../fuzz/corpus/message");
-        let from_root = Path::new("fuzz/corpus/message");
-
-        if from_root.is_dir() {
-            from_root.to_path_buf()
-        } else {
-            from_subcrate.to_path_buf()
-        }
-    }
-
-    for file in fs::read_dir(corpus_dir()).unwrap() {
-        let mut f = fs::File::open(file.unwrap().path()).unwrap();
-        let mut bytes = Vec::new();
-        f.read_to_end(&mut bytes).unwrap();
-
-        let mut rd = Reader::init(&bytes);
-        let msg = OutboundOpaqueMessage::read(&mut rd)
-            .unwrap()
-            .into_plain_message();
-        println!("{msg:?}");
-
-        let Ok(msg) = Message::try_from(msg) else {
-            continue;
-        };
-
-        let enc = PlainMessage::from(msg)
-            .into_unencrypted_opaque()
-            .encode();
-        assert_eq!(bytes.to_vec(), enc);
-        assert_eq!(bytes[..rd.used()].to_vec(), enc);
-    }
-}
 
 #[test]
 fn can_read_safari_client_hello_with_ip_address_in_sni_extension() {

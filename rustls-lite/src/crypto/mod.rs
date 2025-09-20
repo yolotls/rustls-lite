@@ -37,7 +37,7 @@ pub mod tls13;
 /// Hybrid public key encryption (RFC 9180).
 pub mod hpke;
 
-// Message signing interfaces. Re-exported under rustls::sign. Kept crate-internal here to
+// Message signing interfaces. Re-exported under rustls_lite::sign. Kept crate-internal here to
 // avoid having two import paths to the same types.
 pub(crate) mod signer;
 
@@ -157,7 +157,7 @@ See the documentation of the CryptoProvider type for more information.
     /// [`ClientConfig::builder()`] or [`ServerConfig::builder()`].
     ///
     /// ```rust,no_run
-    /// # use rustls::crypto::CryptoProvider;
+    /// # use rustls_lite::crypto::CryptoProvider;
     /// if CryptoProvider::get_default().is_some() || CryptoProvider::from_crate_features().is_some() {
     ///     // A default provider is available, either from the
     ///     // process-level default or from the crate features.
@@ -328,9 +328,9 @@ pub trait SupportedKxGroup: Send + Sync + Debug {
     /// The default implementation returns `None`, so non-FFDHE groups (the
     /// most common) do not need to do anything.
     ///
-    /// FFDHE groups must implement this. `rustls::ffdhe_groups` contains
+    /// FFDHE groups must implement this. `rustls_lite::ffdhe_groups` contains
     /// suitable values to return, for example
-    /// [`rustls::ffdhe_groups::FFDHE2048`][crate::ffdhe_groups::FFDHE2048].
+    /// [`rustls_lite::ffdhe_groups::FFDHE2048`][crate::ffdhe_groups::FFDHE2048].
     fn ffdhe_group(&self) -> Option<FfdheGroup<'static>> {
         None
     }
@@ -496,9 +496,9 @@ pub trait ActiveKeyExchange: Send + Sync {
     /// The default implementation returns `None`, so non-FFDHE groups (the
     /// most common) do not need to do anything.
     ///
-    /// FFDHE groups must implement this. `rustls::ffdhe_groups` contains
+    /// FFDHE groups must implement this. `rustls_lite::ffdhe_groups` contains
     /// suitable values to return, for example
-    /// [`rustls::ffdhe_groups::FFDHE2048`][crate::ffdhe_groups::FFDHE2048].
+    /// [`rustls_lite::ffdhe_groups::FFDHE2048`][crate::ffdhe_groups::FFDHE2048].
     fn ffdhe_group(&self) -> Option<FfdheGroup<'static>> {
         None
     }

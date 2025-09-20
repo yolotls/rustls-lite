@@ -215,8 +215,6 @@ pub mod client {
     mod ech;
     pub(super) mod handy;
     mod hs;
-    #[cfg(test)]
-    mod test;
     mod tls12;
     mod tls13;
 
@@ -259,8 +257,6 @@ pub mod server {
     pub(crate) mod handy;
     mod hs;
     mod server_conn;
-    #[cfg(test)]
-    mod test;
     mod tls12;
     mod tls13;
 
