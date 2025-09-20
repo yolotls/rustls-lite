@@ -3,7 +3,6 @@ members = [
   # the main library and tests
   "rustls-lite",
   "examples",
-  "providers/*",
 ]
 
 ## Deliberately not included in `members`:
