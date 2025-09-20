@@ -20,7 +20,6 @@ resolver = "2"
 anyhow = "1.0.73"
 asn1 = "0.22"
 async-trait = "0.1.74"
-aws-lc-rs = { version = "1.14", default-features = false }
 base64 = "0.22"
 bencher = "0.1.5"
 byteorder = "1.4.3"

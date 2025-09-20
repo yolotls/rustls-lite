@@ -19,14 +19,6 @@ use crate::{
 #[cfg(doc)]
 use crate::{ClientConfig, ConfigBuilder, ServerConfig, client, crypto, server, sign};
 
-/// *ring* based CryptoProvider.
-#[cfg(feature = "ring")]
-pub mod ring;
-
-/// aws-lc-rs-based CryptoProvider.
-#[cfg(feature = "aws-lc-rs")]
-pub mod aws_lc_rs;
-
 /// TLS message encryption/decryption interfaces.
 pub mod cipher;
 
@@ -55,40 +47,6 @@ pub use crate::suites::CipherSuiteCommon;
 
 /// Controls core cryptography used by rustls.
 ///
-/// This crate comes with two built-in options, provided as
-/// `CryptoProvider` structures:
-///
-/// - [`crypto::aws_lc_rs::default_provider`]: (behind the `aws_lc_rs` crate feature).
-///   This provider uses the [aws-lc-rs](https://github.com/aws/aws-lc-rs)
-///   crate.  The `fips` crate feature makes this option use FIPS140-3-approved cryptography.
-/// - [`crypto::ring::default_provider`]: (behind the `ring` crate feature).
-///   This provider uses the [*ring*](https://github.com/briansmith/ring) crate.
-///
-/// This structure provides defaults. Everything in it can be overridden at
-/// runtime by replacing field values as needed.
-///
-/// # Using the per-process default `CryptoProvider`
-///
-/// There is the concept of an implicit default provider, configured at run-time once in
-/// a given process.
-///
-/// It is used for functions like [`ClientConfig::builder()`] and [`ServerConfig::builder()`].
-///
-/// The intention is that an application can specify the [`CryptoProvider`] they wish to use
-/// once, and have that apply to the variety of places where their application does TLS
-/// (which may be wrapped inside other libraries).
-/// They should do this by calling [`CryptoProvider::install_default()`] early on.
-///
-/// To achieve this goal:
-///
-/// - _libraries_ should use [`ClientConfig::builder()`]/[`ServerConfig::builder()`]
-///   or otherwise rely on the [`CryptoProvider::get_default()`] provider.
-/// - _applications_ should call [`CryptoProvider::install_default()`] early
-///   in their `fn main()`. If _applications_ uses a custom provider based on the one built-in,
-///   they can activate the `custom-provider` feature to ensure its usage.
-///
-/// # Using a specific `CryptoProvider`
-///
 /// Supply the provider when constructing your [`ClientConfig`] or [`ServerConfig`]:
 ///
 /// - [`ClientConfig::builder_with_provider()`]
@@ -100,82 +58,6 @@ pub use crate::suites::CipherSuiteCommon;
 /// - [`client::WebPkiServerVerifier::builder_with_provider()`]
 /// - [`server::WebPkiClientVerifier::builder_with_provider()`]
 ///
-/// If you install a custom provider and want to avoid any accidental use of a built-in provider, the feature
-/// `custom-provider` can be activated to ensure your custom provider is used everywhere
-/// and not a built-in one. This will disable any implicit use of a built-in provider.
-///
-/// # Making a custom `CryptoProvider`
-///
-/// Your goal will be to populate an instance of this `CryptoProvider` struct.
-///
-/// ## Which elements are required?
-///
-/// There is no requirement that the individual elements ([`SupportedCipherSuite`], [`SupportedKxGroup`],
-/// [`SigningKey`], etc.) come from the same crate.  It is allowed and expected that uninteresting
-/// elements would be delegated back to one of the default providers (statically) or a parent
-/// provider (dynamically).
-///
-/// For example, if we want to make a provider that just overrides key loading in the config builder
-/// API (with [`ConfigBuilder::with_single_cert`], etc.), it might look like this:
-///
-/// ```
-/// # #[cfg(feature = "aws-lc-rs")] {
-/// # use std::sync::Arc;
-/// # mod fictitious_hsm_api { pub fn load_private_key(key_der: pki_types::PrivateKeyDer<'static>) -> ! { unreachable!(); } }
-/// use rustls::crypto::aws_lc_rs;
-///
-/// pub fn provider() -> rustls::crypto::CryptoProvider {
-///   rustls::crypto::CryptoProvider{
-///     key_provider: &HsmKeyLoader,
-///     ..aws_lc_rs::default_provider()
-///   }
-/// }
-///
-/// #[derive(Debug)]
-/// struct HsmKeyLoader;
-///
-/// impl rustls::crypto::KeyProvider for HsmKeyLoader {
-///     fn load_private_key(&self, key_der: pki_types::PrivateKeyDer<'static>) -> Result<Arc<dyn rustls::sign::SigningKey>, rustls::Error> {
-///          fictitious_hsm_api::load_private_key(key_der)
-///     }
-/// }
-/// # }
-/// ```
-///
-/// ## References to the individual elements
-///
-/// The elements are documented separately:
-///
-/// - **Random** - see [`crypto::SecureRandom::fill()`].
-/// - **Cipher suites** - see [`SupportedCipherSuite`], [`Tls12CipherSuite`], and
-///   [`Tls13CipherSuite`].
-/// - **Key exchange groups** - see [`crypto::SupportedKxGroup`].
-/// - **Signature verification algorithms** - see [`crypto::WebPkiSupportedAlgorithms`].
-/// - **Authentication key loading** - see [`crypto::KeyProvider::load_private_key()`] and
-///   [`sign::SigningKey`].
-///
-/// # Example code
-///
-/// See custom [`provider-example/`] for a full client and server example that uses
-/// cryptography from the [`RustCrypto`] and [`dalek-cryptography`] projects.
-///
-/// ```shell
-/// $ cargo run --example client | head -3
-/// Current ciphersuite: TLS13_CHACHA20_POLY1305_SHA256
-/// HTTP/1.1 200 OK
-/// Content-Type: text/html; charset=utf-8
-/// Content-Length: 19899
-/// ```
-///
-/// [`provider-example/`]: https://github.com/rustls/rustls/tree/main/provider-example/
-/// [`RustCrypto`]: https://github.com/RustCrypto
-/// [`dalek-cryptography`]: https://github.com/dalek-cryptography
-///
-/// # FIPS-approved cryptography
-/// The `fips` crate feature enables use of the `aws-lc-rs` crate in FIPS mode.
-///
-/// You can verify the configuration at runtime by checking
-/// [`ServerConfig::fips()`]/[`ClientConfig::fips()`] return `true`.
 #[allow(clippy::exhaustive_structs)]
 #[derive(Debug, Clone)]
 pub struct CryptoProvider {
@@ -285,53 +167,7 @@ See the documentation of the CryptoProvider type for more information.
     /// [`ClientConfig::builder()`]: crate::ClientConfig::builder
     /// [`ServerConfig::builder()`]: crate::ServerConfig::builder
     pub fn from_crate_features() -> Option<Self> {
-        #[cfg(all(
-            feature = "ring",
-            not(feature = "aws-lc-rs"),
-            not(feature = "custom-provider")
-        ))]
-        {
-            return Some(ring::default_provider());
-        }
-
-        #[cfg(all(
-            feature = "aws-lc-rs",
-            not(feature = "ring"),
-            not(feature = "custom-provider")
-        ))]
-        {
-            return Some(aws_lc_rs::default_provider());
-        }
-
-        #[allow(unreachable_code)]
         None
-    }
-
-    /// Returns `true` if this `CryptoProvider` is operating in FIPS mode.
-    ///
-    /// This covers only the cryptographic parts of FIPS approval.  There are
-    /// also TLS protocol-level recommendations made by NIST.  You should
-    /// prefer to call [`ClientConfig::fips()`] or [`ServerConfig::fips()`]
-    /// which take these into account.
-    pub fn fips(&self) -> bool {
-        let Self {
-            tls12_cipher_suites,
-            tls13_cipher_suites,
-            kx_groups,
-            signature_verification_algorithms,
-            secure_random,
-            key_provider,
-        } = self;
-        tls12_cipher_suites
-            .iter()
-            .all(|cs| cs.fips())
-            && tls13_cipher_suites
-                .iter()
-                .all(|cs| cs.fips())
-            && kx_groups.iter().all(|kx| kx.fips())
-            && signature_verification_algorithms.fips()
-            && secure_random.fips()
-            && key_provider.fips()
     }
 
     /// Return a new `CryptoProvider` that only supports TLS1.3.
@@ -425,11 +261,6 @@ pub trait SecureRandom: Send + Sync + Debug {
     /// an ephemeral key exchange key, but this is not included in the interface with
     /// rustls: it is assumed that the cryptography library provides for this itself.
     fn fill(&self, buf: &mut [u8]) -> Result<(), GetRandomFailed>;
-
-    /// Return `true` if this is backed by a FIPS-approved implementation.
-    fn fips(&self) -> bool {
-        false
-    }
 }
 
 /// A mechanism for loading private [`SigningKey`]s from [`PrivateKeyDer`].
@@ -452,14 +283,6 @@ pub trait KeyProvider: Send + Sync + Debug {
         &self,
         key_der: PrivateKeyDer<'static>,
     ) -> Result<Arc<dyn SigningKey>, Error>;
-
-    /// Return `true` if this is backed by a FIPS-approved implementation.
-    ///
-    /// If this returns `true`, that must be the case for all possible key types
-    /// supported by [`KeyProvider::load_private_key()`].
-    fn fips(&self) -> bool {
-        false
-    }
 }
 
 /// A supported key exchange group.
@@ -517,11 +340,6 @@ pub trait SupportedKxGroup: Send + Sync + Debug {
     /// If the `NamedGroup` enum does not have a name for the algorithm you are implementing,
     /// you can use [`NamedGroup::Unknown`].
     fn name(&self) -> NamedGroup;
-
-    /// Return `true` if this is backed by a FIPS-approved implementation.
-    fn fips(&self) -> bool {
-        false
-    }
 }
 
 /// An in-progress key exchange originating from a [`SupportedKxGroup`].
@@ -748,44 +566,6 @@ impl From<Vec<u8>> for SharedSecret {
     fn from(buf: Vec<u8>) -> Self {
         Self { buf, offset: 0 }
     }
-}
-
-/// This function returns a [`CryptoProvider`] that uses
-/// FIPS140-3-approved cryptography.
-///
-/// Using this function expresses in your code that you require
-/// FIPS-approved cryptography, and will not compile if you make
-/// a mistake with cargo features.
-///
-/// See our [FIPS documentation](crate::manual::_06_fips) for
-/// more detail.
-///
-/// Install this as the process-default provider, like:
-///
-/// ```rust
-/// # #[cfg(feature = "fips")] {
-/// rustls::crypto::default_fips_provider().install_default()
-///     .expect("default provider already set elsewhere");
-/// # }
-/// ```
-///
-/// You can also use this explicitly, like:
-///
-/// ```rust
-/// # #[cfg(feature = "fips")] {
-/// # let root_store = rustls::RootCertStore::empty();
-/// let config = rustls::ClientConfig::builder_with_provider(
-///         rustls::crypto::default_fips_provider().into()
-///     )
-///     .with_root_certificates(root_store)
-///     .with_no_client_auth()
-///     .unwrap();
-/// # }
-/// ```
-#[cfg(all(feature = "aws-lc-rs", any(feature = "fips", docsrs)))]
-#[cfg_attr(docsrs, doc(cfg(feature = "fips")))]
-pub fn default_fips_provider() -> CryptoProvider {
-    aws_lc_rs::default_provider()
 }
 
 mod static_default {

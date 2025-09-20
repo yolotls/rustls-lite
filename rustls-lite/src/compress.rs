@@ -239,6 +239,8 @@ impl Default for CompressionCache {
 }
 
 #[derive(Debug)]
+// TODO: dead_code ?
+#[allow(dead_code)]
 pub(crate) struct CompressionCacheEntry {
     // cache key is algorithm + original:
     algorithm: CertificateCompressionAlgorithm,

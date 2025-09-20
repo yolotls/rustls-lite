@@ -301,22 +301,6 @@ impl ClientConfig {
         }
     }
 
-    /// Return true if connections made with this `ClientConfig` will
-    /// operate in FIPS mode.
-    ///
-    /// This is different from [`CryptoProvider::fips()`]: [`CryptoProvider::fips()`]
-    /// is concerned only with cryptography, whereas this _also_ covers TLS-level
-    /// configuration that NIST recommends, as well as ECH HPKE suites if applicable.
-    pub fn fips(&self) -> bool {
-        let mut is_fips = self.provider.fips() && self.require_ems;
-
-        if let Some(ech_mode) = &self.ech_mode {
-            is_fips = is_fips && ech_mode.fips();
-        }
-
-        is_fips
-    }
-
     /// Return the crypto provider used to construct this client configuration.
     pub fn crypto_provider(&self) -> &Arc<CryptoProvider> {
         &self.provider
@@ -534,7 +518,6 @@ impl ConnectionCore<ClientConnectionData> {
         common_state.set_max_fragment_size(config.max_fragment_size)?;
         common_state.protocol = proto;
         common_state.enable_secret_extraction = config.enable_secret_extraction;
-        common_state.fips = config.fips();
         let mut data = ClientConnectionData::new();
 
         let mut cx = hs::ClientContext {

@@ -11,24 +11,16 @@ repository = "https://github.com/yolotls/rustls-lite"
 categories = ["network-programming", "cryptography"]
 autobenches = false
 autotests = false
-exclude = ["src/testdata", "tests/**"]
 
 [features]
 default = ["log"]
-
-aws-lc-rs = ["dep:aws-lc-rs", "webpki/aws-lc-rs", "aws-lc-rs/aws-lc-sys", "aws-lc-rs/prebuilt-nasm"]
-custom-provider = []
-fips = ["aws-lc-rs", "aws-lc-rs?/fips", "webpki/aws-lc-rs-fips"]
 log = ["dep:log"]
-ring = ["dep:ring", "webpki/ring"]
 zlib = ["dep:zlib-rs"]
 
 [dependencies]
-aws-lc-rs = { workspace = true, optional = true }
 hashbrown = { workspace = true, optional = true }
 log = { workspace = true, optional = true }
 once_cell = { workspace = true }
-ring = { workspace = true, optional = true }
 subtle = { workspace = true }
 webpki = { workspace = true }
 pki-types = { workspace = true }

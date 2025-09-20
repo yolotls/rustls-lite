@@ -424,16 +424,7 @@ pub struct ServerConfig {
 
     /// If set to `true`, requires the client to support the extended
     /// master secret extraction method defined in [RFC 7627].
-    ///
-    /// The default is `true` if the "fips" crate feature is enabled,
-    /// `false` otherwise.
-    ///
-    /// It must be set to `true` to meet FIPS requirement mentioned in section
-    /// **D.Q Transition of the TLS 1.2 KDF to Support the Extended Master
-    /// Secret** from [FIPS 140-3 IG.pdf].
-    ///
     /// [RFC 7627]: https://datatracker.ietf.org/doc/html/rfc7627
-    /// [FIPS 140-3 IG.pdf]: https://csrc.nist.gov/csrc/media/Projects/cryptographic-module-validation-program/documents/fips%20140-3/FIPS%20140-3%20IG.pdf
     pub require_ems: bool,
 
     /// Provides the current system time
@@ -502,16 +493,6 @@ impl ServerConfig {
             time_provider,
             side: PhantomData,
         }
-    }
-
-    /// Return `true` if connections made with this `ServerConfig` will
-    /// operate in FIPS mode.
-    ///
-    /// This is different from [`CryptoProvider::fips()`]: [`CryptoProvider::fips()`]
-    /// is concerned only with cryptography, whereas this _also_ covers TLS-level
-    /// configuration that NIST recommends.
-    pub fn fips(&self) -> bool {
-        self.provider.fips() && self.require_ems
     }
 
     /// Return the crypto provider used to construct this client configuration.
@@ -735,7 +716,6 @@ impl ConnectionCore<ServerConnectionData> {
         let mut common = CommonState::new(Side::Server);
         common.set_max_fragment_size(config.max_fragment_size)?;
         common.enable_secret_extraction = config.enable_secret_extraction;
-        common.fips = config.fips();
         Ok(Self::new(
             Box::new(hs::ExpectClientHello::new(config, extra_exts)),
             ServerConnectionData::default(),
