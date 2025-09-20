@@ -14,6 +14,18 @@ This work the work of one person from the internet experimenting differential ap
 
 This project may or may not go anywhere and is purely a hobby endavour.
 
+## Goals
+
+- `#![no_std]` First-class
+- Free of/ Opt-in `alloc`, `Arc`, `Vec*`, `Arc`
+- Free of `dyn`
+- Free of `Send+Sync`
+- All providers are through enum-dispatched `CryptoProvider`
+
+## Non-Goals
+
+- FIPS
+
 ## Historical
 
 All the previous commits were incorporated from the main project but this project past commit [#bbedda] are changes on to experiment how to make it lighter.
